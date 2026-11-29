@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">十六进制编辑器</string>
+    <string name="home">主页</string>
+    <string name="settings">设定</string>
+    <string name="open_file">选择文件</string>
+    <string name="new_file">创建文件</string>
+    <string name="useLiquidGlass">使用液态玻璃效果</string>
+    <string name="useLiquidGlassDescription">启用后，界面将呈现如液态玻璃般透流动的模糊质感。</string>
+    <string name="theme">主题</string>
+    <string name="save_as">保存至...</string>
+    <string name="save_success">保存成功！</string>
+    <string name="save_fail">保存失败！</string>
+    <string name="open_file_2">选择另一个文件</string>
+    <string name="delete_warning_title">警告</string>
+    <string name="delete_warning_content_1">确定要删除 %1$s 吗？</string>
+    <string name="delete_warning_content_2">此操作无法撤销，文件将从列表中永久移除。</string>
+    <string name="confirm">确定</string>
+    <string name="cancel">取消</string>
+    <string name="no_file_warning">未打开任何文件</string>
+    <string name="option">操作选项</string>
+    <string name="filelist">文件列表</string>
+    <string name="version_name">当前版本名：</string>
+    <string name="choose_opened_file">选择一个已有文件</string>
+    <string name="tap_tip">点击一个字节进行编辑</string>
+</resources>

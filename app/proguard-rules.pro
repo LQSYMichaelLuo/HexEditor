@@ -1,0 +1,4 @@
+-dontwarn com.gemalto.jp2.**
+-dontwarn kotlin.**
+-keep class kotlin.** { *; }
+-keep interface kotlin.** { *; }

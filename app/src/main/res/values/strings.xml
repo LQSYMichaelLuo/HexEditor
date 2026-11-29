@@ -1,0 +1,25 @@
+<resources>
+    <string name="app_name">Hex Editor</string>
+    <string name="home">Home</string>
+    <string name="settings">Settings</string>
+    <string name="open_file">Choose the file</string>
+    <string name="new_file">Create new file</string>
+    <string name="useLiquidGlass">Using liquid glass effects</string>
+    <string name="useLiquidGlassDescription">Once enabled, the interface will display a translucent, fluid, blurred texture reminiscent of liquid glass.</string>
+    <string name="theme">Theme</string>
+    <string name="save_as">Save as?</string>
+    <string name="save_success">Save successfully!</string>
+    <string name="save_fail">Save failed!</string>
+    <string name="open_file_2">Select another file</string>
+    <string name="delete_warning_title">Warning</string>
+    <string name="delete_warning_content_1">Are you sure you want to delete %1$s ?</string>
+    <string name="delete_warning_content_2">This action cannot be undone. The file will be permanently removed from the list.</string>
+    <string name="confirm">Confirm</string>
+    <string name="cancel">Cancel</string>
+    <string name="no_file_warning">No files are currently open.</string>
+    <string name="option">Operation options</string>
+    <string name="filelist">File list</string>
+    <string name="version_name">Current version name:</string>
+    <string name="choose_opened_file">Select an loaded file</string>
+    <string name="tap_tip">Tap a byte to edit</string>
+</resources>
