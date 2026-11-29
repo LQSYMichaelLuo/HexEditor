@@ -173,7 +173,7 @@ fun SettingsScreen(
                                             .build()
                                         intent.launchUrl(
                                             context,
-                                            "https://github.com/LQSYMichaelLuo/PicturesAndPDF".toUri()
+                                            "https://github.com/LQSYMichaelLuo/HexEditor".toUri()
                                         )
                                     },
                                     onLongClick = {
@@ -271,7 +271,7 @@ fun SettingsScreen(
                                             .build()
                                         intent.launchUrl(
                                             context,
-                                            "https://github.com/LQSYMichaelLuo/PicturesAndPDF".toUri()
+                                            "https://github.com/LQSYMichaelLuo/HexEditor".toUri()
                                         )
                                     },
                                     onLongClick = {

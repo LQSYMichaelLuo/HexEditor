@@ -4,7 +4,7 @@
 # common_typos_disable
 # {"id":"com.android.tools.r8.mapping","version":"2.2"}
 # pg_map_id: f35b7af22d71ff22e3a75594a62f5b56bf00f601d9218639f2e71ac526306699
-# pg_map_hash: SHA-256 c1958850109002e6bb5f7314ff5f0fd651b24b3001d146736b3e0c5f354d6aeb
+# pg_map_hash: SHA-256 9016215040fc0b7cf247ca7954219915c109d12f88bdd7b0e0330a2de31bbf7b
 android.app.AppComponentFactory -> android.app.AppComponentFactory:
 # {"id":"com.android.tools.r8.synthesized"}
     void <clinit>() -> <clinit>
@@ -268136,9 +268136,9 @@ ComposeStackTrace -> $$compose:
     1:1:kotlin.Unit io.github.lqsymichaelluo.hexeditor.NavGraphKt.NavGraph$lambda$0$0$0(io.github.lqsymichaelluo.hexeditor.MainViewModel,androidx.navigation.NavHostController,androidx.compose.animation.AnimatedContentScope,androidx.navigation.NavBackStackEntry,androidx.compose.runtime.Composer,int):22:22 -> m$-796106683
     1:1:kotlin.Unit io.github.lqsymichaelluo.hexeditor.NavGraphKt.NavGraph$lambda$0$0$1(io.github.lqsymichaelluo.hexeditor.MainViewModel,androidx.compose.animation.AnimatedContentScope,androidx.navigation.NavBackStackEntry,androidx.compose.runtime.Composer,int):27:27 -> m$1281204732
     1:1:void io.github.lqsymichaelluo.hexeditor.SettingsScreenKt.SettingsScreen(io.github.lqsymichaelluo.hexeditor.MainViewModel,androidx.compose.foundation.layout.PaddingValues,androidx.compose.runtime.Composer,int):61:61 -> m$629795573
-    1:1:void io.github.lqsymichaelluo.hexeditor.SettingsScreenKt.SettingsScreen(io.github.lqsymichaelluo.hexeditor.MainViewModel,androidx.compose.foundation.layout.PaddingValues,androidx.compose.runtime.Composer,int):79:79 -> m$1353568062
-    1:1:void io.github.lqsymichaelluo.hexeditor.SettingsScreenKt.SettingsScreen(io.github.lqsymichaelluo.hexeditor.MainViewModel,androidx.compose.foundation.layout.PaddingValues,androidx.compose.runtime.Composer,int):80:80 -> m$-989172776
-    1:1:void io.github.lqsymichaelluo.hexeditor.SettingsScreenKt.SettingsScreen(io.github.lqsymichaelluo.hexeditor.MainViewModel,androidx.compose.foundation.layout.PaddingValues,androidx.compose.runtime.Composer,int):198:198 -> m$-983233920
+    1:1:void io.github.lqsymichaelluo.hexeditor.SettingsScreenKt.SettingsScreen(io.github.lqsymichaelluo.hexeditor.MainViewModel,androidx.compose.foundation.layout.PaddingValues,androidx.compose.runtime.Composer,int):79:79 -> m$1353568052
+    1:1:void io.github.lqsymichaelluo.hexeditor.SettingsScreenKt.SettingsScreen(io.github.lqsymichaelluo.hexeditor.MainViewModel,androidx.compose.foundation.layout.PaddingValues,androidx.compose.runtime.Composer,int):80:80 -> m$-989172931
+    1:1:void io.github.lqsymichaelluo.hexeditor.SettingsScreenKt.SettingsScreen(io.github.lqsymichaelluo.hexeditor.MainViewModel,androidx.compose.foundation.layout.PaddingValues,androidx.compose.runtime.Composer,int):198:198 -> m$-983239035
     1:1:void io.github.lqsymichaelluo.hexeditor.SettingsScreenKt.MaterialSettingsGroupTitle(java.lang.String,androidx.compose.runtime.Composer,int):303:303 -> m$-1430060908
     1:1:void io.github.lqsymichaelluo.hexeditor.SettingsScreenKt.MaterialSettingsSwitchItem(java.lang.String,java.lang.String,boolean,androidx.compose.ui.Modifier,kotlin.jvm.functions.Function1,androidx.compose.runtime.Composer,int,int):319:319 -> m$368819435
     1:1:void io.github.lqsymichaelluo.hexeditor.SettingsScreenKt.MaterialListItem(java.lang.String,java.lang.String,androidx.compose.ui.Modifier,kotlin.jvm.functions.Function2,kotlin.jvm.functions.Function0,kotlin.jvm.functions.Function0,androidx.compose.runtime.Composer,int,int):377:377 -> m$570087852
