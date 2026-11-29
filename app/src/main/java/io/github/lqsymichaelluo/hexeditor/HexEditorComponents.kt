@@ -5,9 +5,10 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -28,6 +29,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -40,16 +42,20 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -74,20 +80,33 @@ class HexEditorState(val fileName: String) {
         private set
     var selected by mutableStateOf<Int?>(null)
         private set
+    var anchor by mutableStateOf<Int?>(null)
+        private set
     var lowNibble by mutableStateOf(false)
         private set
+
+    val selectionRange: IntRange?
+        get() {
+            val a = anchor ?: return null
+            val c = selected ?: return null
+            return minOf(a, c)..maxOf(a, c)
+        }
 
     fun byteAt(i: Int): Int =
         if (i < bytes.size) bytes[i].toInt() and 0xFF else 0
 
     fun select(index: Int) {
         selected = index
+        anchor = index
         lowNibble = false
     }
 
-    fun typeDigit(
-        value: Int,
-    ) {
+    fun extendRange(index: Int) {
+        selected = index
+        lowNibble = false
+    }
+
+    fun typeDigit(value: Int) {
         val i = selected ?: return
         val current = byteAt(i)
         val updated = if (lowNibble) {
@@ -101,10 +120,14 @@ class HexEditorState(val fileName: String) {
 
         AppFlags.bytesList[fileName] = grown
 
-        if (lowNibble) select(i + 1) else lowNibble = true
+        if (lowNibble) {
+            select(i + 1)
+        } else {
+            lowNibble = true
+            anchor = i
+        }
     }
 }
-
 
 fun offsetToRowCol(offset: Int, perRow: Int): Pair<Int, Int> =
     (offset / perRow) to (offset % perRow)
@@ -118,11 +141,9 @@ private fun cursorHex(value: Int, lowNibble: Boolean): AnnotatedString = buildAn
     withStyle(if (lowNibble) active else SpanStyle()) { append("%X".format(value and 0x0F)) }
 }
 
-
 private val HexCellWidth = 24.dp
-
 private val MinAsciiCellWidth = 8.dp
-private val GroupGap = 12.dp
+private val DividerWidth = 3.dp
 private val RowHeight = 32.dp
 private val ScrollerWidth = 12.dp
 
@@ -134,6 +155,13 @@ private fun charOf(b: Int): String =
 
 private fun hexDigits(maxValue: Int): Int =
     maxOf(2, Integer.toHexString(maxValue.coerceAtLeast(1)).length)
+
+private fun cellBackground(selected: Boolean, inRange: Boolean, scheme: ColorScheme): Color =
+    when {
+        selected -> scheme.primaryContainer
+        inRange -> scheme.secondaryContainer
+        else -> Color.Transparent
+    }
 
 @Composable
 fun HexEditor(state: HexEditorState, paddingValues: PaddingValues) {
@@ -205,6 +233,7 @@ fun HexEditor(state: HexEditorState, paddingValues: PaddingValues) {
 private fun HexGrid(state: HexEditorState, modifier: Modifier = Modifier, compact: Boolean) {
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
+    val haptics = LocalHapticFeedback.current
     val labelStyle = MaterialTheme.typography.bodySmall.merge(
         TextStyle(fontFamily = FontFamily.Monospace)
     )
@@ -228,7 +257,7 @@ private fun HexGrid(state: HexEditorState, modifier: Modifier = Modifier, compac
             )
             .clipToBounds()
     ) {
-        val perRow = ((maxWidth - ScrollerWidth - offsetWidth - GroupGap * 2 - 2.dp) /
+        val perRow = ((maxWidth - ScrollerWidth - offsetWidth - DividerWidth * 2 - 2.dp) /
                 (HexCellWidth + MinAsciiCellWidth))
             .toInt()
             .coerceIn(4, 32)
@@ -237,8 +266,32 @@ private fun HexGrid(state: HexEditorState, modifier: Modifier = Modifier, compac
         val rowCount = maxOf(dataRows, screenRows)
 
         val listState = rememberLazyListState()
+        var dragging by remember { mutableStateOf(false) }
+        val gridScope = rememberCoroutineScope()
 
-        LaunchedEffect(state.selected, perRow) {
+        val gridWidthPx = with(density) { (maxWidth - 12.dp - ScrollerWidth).toPx() }
+        val hexStartPx = with(density) { (offsetWidth + DividerWidth).toPx() }
+        val hexCellPx = with(density) { HexCellWidth.toPx() }
+        val hexEndPx = hexStartPx + perRow * hexCellPx
+        val asciiStartPx = hexEndPx + with(density) { DividerWidth.toPx() }
+        val asciiCellPx = ((gridWidthPx - asciiStartPx) / perRow).coerceAtLeast(1f)
+
+        val hitTest: (Offset) -> Int? = { pos ->
+            listState.layoutInfo.visibleItemsInfo
+                .firstOrNull { pos.y >= it.offset && pos.y < it.offset + it.size }
+                ?.let { item ->
+                    val col = when {
+                        pos.x < hexStartPx -> 0
+                        pos.x < hexEndPx -> ((pos.x - hexStartPx) / hexCellPx).toInt()
+                        else -> ((pos.x - asciiStartPx) / asciiCellPx).toInt()
+                    }.coerceIn(0, perRow - 1)
+                    rowColToOffset(item.index, col, perRow).coerceAtMost(state.bytes.size)
+                }
+        }
+        val currentHitTest by rememberUpdatedState(hitTest)
+
+        LaunchedEffect(state.selected, perRow, dragging) {
+            if (dragging) return@LaunchedEffect
             val sel = state.selected ?: return@LaunchedEffect
             val (row, _) = offsetToRowCol(sel, perRow)
             val first = listState.firstVisibleItemIndex
@@ -254,7 +307,37 @@ private fun HexGrid(state: HexEditorState, modifier: Modifier = Modifier, compac
             LazyColumn(
                 Modifier
                     .fillMaxSize()
-                    .padding(end = ScrollerWidth),
+                    .padding(end = ScrollerWidth)
+                    .pointerInput(Unit) {
+                        detectTapGestures { pos ->
+                            currentHitTest(pos)?.let { state.select(it) }
+                        }
+                    }
+                    .pointerInput(Unit) {
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = { pos ->
+                                currentHitTest(pos)?.let {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    dragging = true
+                                    state.select(it)
+                                }
+                            },
+                            onDrag = { change, _ ->
+                                change.consume()
+                                val viewport = listState.layoutInfo.viewportSize.height.toFloat()
+                                val y = change.position.y.coerceIn(0f, viewport - 1f)
+                                val step = when {
+                                    change.position.y < 0f -> -24f
+                                    change.position.y > viewport -> 24f
+                                    else -> 0f
+                                }
+                                if (step != 0f) gridScope.launch { listState.scrollBy(step) }
+                                currentHitTest(Offset(change.position.x, y))?.let { state.extendRange(it) }
+                            },
+                            onDragEnd = { dragging = false },
+                            onDragCancel = { dragging = false }
+                        )
+                    },
                 state = listState
             ) {
                 items(rowCount) { row ->
@@ -263,7 +346,8 @@ private fun HexGrid(state: HexEditorState, modifier: Modifier = Modifier, compac
                         start = rowColToOffset(row, 0, perRow),
                         perRow = perRow,
                         offsetDigits = offsetDigits,
-                        offsetWidth = offsetWidth
+                        offsetWidth = offsetWidth,
+                        range = state.selectionRange
                     )
                 }
             }
@@ -287,7 +371,8 @@ private fun HexRow(
     start: Int,
     perRow: Int,
     offsetDigits: Int,
-    offsetWidth: Dp
+    offsetWidth: Dp,
+    range: IntRange?
 ) {
     val size = state.bytes.size
     val scheme = MaterialTheme.colorScheme
@@ -315,26 +400,27 @@ private fun HexRow(
         for (col in 0 until perRow) {
             val i = start + col
             val selected = state.selected == i
+            val inRange = range?.contains(i) == true
             Box(
                 Modifier
                     .width(HexCellWidth)
                     .fillMaxHeight()
                     .padding(vertical = 2.dp)
                     .clip(RoundedCornerShape(4.dp))
-                    .background(if (selected) scheme.primaryContainer else Color.Transparent)
-                    .clickable { state.select(i) },
+                    .background(cellBackground(selected, inRange, scheme)),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = when {
                         selected -> cursorHex(state.byteAt(i), state.lowNibble)
-                        i < size -> AnnotatedString("%02X".format(state.bytes[i].toInt() and 0xFF))
+                        i < size -> AnnotatedString("%02X".format(state.byteAt(i)))
                         else -> AnnotatedString("··")
                     },
                     style = MaterialTheme.typography.bodySmall,
                     fontFamily = FontFamily.Monospace,
                     color = when {
                         selected -> scheme.onPrimaryContainer
+                        inRange -> scheme.onSecondaryContainer
                         i < size -> scheme.onSurface
                         else -> scheme.outlineVariant
                     }
@@ -347,8 +433,9 @@ private fun HexRow(
         for (col in 0 until perRow) {
             val i = start + col
             val selected = state.selected == i
+            val inRange = range?.contains(i) == true
             val ch = when {
-                i < size -> charOf(state.bytes[i].toInt() and 0xFF)
+                i < size -> charOf(state.byteAt(i))
                 selected -> "_"
                 else -> "."
             }
@@ -357,8 +444,7 @@ private fun HexRow(
                     .weight(1f)
                     .fillMaxHeight()
                     .padding(vertical = 2.dp)
-                    .background(if (selected) scheme.primaryContainer else Color.Transparent)
-                    .clickable { state.select(i) },
+                    .background(cellBackground(selected, inRange, scheme)),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -367,6 +453,7 @@ private fun HexRow(
                     fontFamily = FontFamily.Monospace,
                     color = when {
                         selected -> scheme.onPrimaryContainer
+                        inRange -> scheme.onSecondaryContainer
                         i < size -> scheme.onSurface
                         else -> scheme.outlineVariant
                     }
