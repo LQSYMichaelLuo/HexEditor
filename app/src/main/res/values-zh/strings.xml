@@ -11,6 +11,8 @@
     <string name="save_as">保存至...</string>
     <string name="save_success">保存成功！</string>
     <string name="save_fail">保存失败！</string>
+    <string name="open_fail">无法打开文件。</string>
+    <string name="retry_read">读取失败，重试</string>
     <string name="open_file_2">选择另一个文件</string>
     <string name="delete_warning_title">警告</string>
     <string name="delete_warning_content_1">确定要删除 %1$s 吗？</string>

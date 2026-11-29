@@ -1,6 +1,5 @@
 package io.github.lqsymichaelluo.hexeditor
 
-import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
@@ -12,25 +11,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.catalog.components.LiquidButton
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @Composable
 fun HomeScreen(
@@ -39,57 +30,26 @@ fun HomeScreen(
 ) {
     val useLiquidGlass = viewModel.useLiquidGlass.value
 
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
-    var bytes by remember { mutableStateOf<ByteArray?>(null) }
-    var loading by remember { mutableStateOf(false) }
-    var fileName by remember { mutableStateOf("") }
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
-        uri ?: return@rememberLauncherForActivityResult
-        loading = true
-        context.contentResolver.query(
-            uri,
-            arrayOf(OpenableColumns.DISPLAY_NAME),
-            null, null, null
-        )?.use { cursor ->
-            if (cursor.moveToFirst()) {
-                val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                if (nameIndex >= 0) {
-                    fileName = cursor.getString(nameIndex) ?: uri.toString()
-                }
-            }
-        }
-        scope.launch {
-            bytes = withContext(Dispatchers.IO) {
-                runCatching { context.readBytesFromUri(uri) }.getOrNull()
-            }
-            if (!AppFlags.fileList.contains(fileName)) AppFlags.fileList.add(fileName)
-            AppFlags.bytesList[fileName] = bytes ?: ByteArray(0)
-            AppFlags.readyList[fileName] = true
-            viewModel.deleteDialogShow[fileName] = false
-            loading = false
-            rootNavController.navigate("hex_editor/$fileName")
-        }
+        if (uri != null) viewModel.openDocument(uri, showEditor = true)
     }
     fun openFile() {
-        AppFlags.isEditorOpened.value = false
-        launcher.launch(arrayOf("*/*"))
+        viewModel.launchDocumentPicker { launcher.launch(arrayOf("*/*")) }
     }
     fun newFile() {
-        AppFlags.isEditorOpened.value = false
-        val newFileName = "new_file_${System.currentTimeMillis()}"
-        AppFlags.fileList.add(newFileName)
-        AppFlags.bytesList[newFileName] = ByteArray(0)
-        AppFlags.readyList[newFileName] = true
-        viewModel.deleteDialogShow[fileName] = false
-        rootNavController.navigate("hex_editor/${newFileName}")
+        viewModel.createDocument()
+        rootNavController.navigate(HEX_EDITOR_ROUTE)
     }
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
+        if (viewModel.openingDocument) {
+            CircularProgressIndicator()
+            return@Box
+        }
         when (useLiquidGlass) {
             false -> {
                 Column {

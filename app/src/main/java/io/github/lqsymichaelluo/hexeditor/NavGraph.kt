@@ -1,11 +1,12 @@
 package io.github.lqsymichaelluo.hexeditor
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 
-const val hex_editor_id = "hex_editor/{file_name}"
+internal const val HEX_EDITOR_ROUTE = "hex_editor"
 
 @Composable
 fun NavGraph(
@@ -22,16 +23,13 @@ fun NavGraph(
                 rootNavController = navController
             )
         }
-        composable(hex_editor_id) {
-            val fileName = it.arguments?.getString("file_name")!!
-            if (!AppFlags.isEditorOpened.value) {
-                AppFlags.isEditorOpened.value = true
-                AppFlags.currentFileName.value = fileName
-            }
-            HexEditorScreen(
-                viewModel = viewModel,
-                rootNavController = navController
-            )
+        composable(HEX_EDITOR_ROUTE) {
+            HexEditorScreen(viewModel = viewModel)
+        }
+    }
+    LaunchedEffect(viewModel.openEditorRequested) {
+        if (viewModel.takeOpenEditorRequest() && navController.currentDestination?.route != HEX_EDITOR_ROUTE) {
+            navController.navigate(HEX_EDITOR_ROUTE)
         }
     }
 }

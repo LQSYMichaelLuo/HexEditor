@@ -1,6 +1,5 @@
 package io.github.lqsymichaelluo.hexeditor
 
-import android.annotation.SuppressLint
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -67,6 +66,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -85,6 +85,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -111,7 +112,6 @@ import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import kotlinx.coroutines.launch
 
-@SuppressLint("UnusedContentLambdaTargetStateParameter")
 @Composable
 fun MainScreen(
     viewModel: MainViewModel,
@@ -153,7 +153,7 @@ fun MainScreen(
                     .layerBackdrop(tabBackdrop),
                 floatingActionButton = {
                     AnimatedVisibility(
-                        visible = currentRoute == Screen.Home.route && !AppFlags.fileList.isEmpty(),
+                        visible = currentRoute == Screen.Home.route && viewModel.fileList.isNotEmpty(),
                         enter = scaleIn(tween(300)),
                         exit = scaleOut(tween(300)),
                     ) {
@@ -168,7 +168,6 @@ fun MainScreen(
                                         64.dp
                                     ),
                                 onClick = {
-                                    AppFlags.isEditorOpened.value = false
                                     sheetShow.value = true
                                 }
                             ) {
@@ -179,7 +178,6 @@ fun MainScreen(
                             }
                         else
                             FloatingActionButton(onClick = {
-                                AppFlags.isEditorOpened.value = false
                                 sheetShow.value = true
                             }) {
                                 Icon(
@@ -325,37 +323,23 @@ fun MainScreen(
                     }
                 }
             ) { paddingValues ->
-                //currentPaddingValues = paddingValues
-                AnimatedContent(
-                    targetState = useLiquidGlass,
-                    transitionSpec = {
-                        fadeIn(animationSpec = tween(600)) togetherWith
-                                fadeOut(animationSpec = tween(600))
-                    }
-                ) {
-                    MainNavGraph(
-                        viewModel = viewModel,
-                        modifier = Modifier
-                            .layerBackdrop(mainContentBackdrop)
-                            .background(
-                                color = when (useLiquidGlass) {
-                                    true -> MaterialTheme.colorScheme.surface
-                                    false -> MaterialTheme.colorScheme.surfaceContainer
-                                }
-                            )
-                            .padding(
-                                start = paddingValues.calculateLeftPadding(
-                                    layoutDirection = LocalLayoutDirection.current
-                                ),
-                                end = paddingValues.calculateRightPadding(
-                                    layoutDirection = LocalLayoutDirection.current
-                                )
-                            ),
-                        navController = navController,
-                        paddingValues = paddingValues,
-                        rootNavController = rootNavController
-                    )
-                }
+                val layoutDirection = LocalLayoutDirection.current
+                MainNavGraph(
+                    viewModel = viewModel,
+                    modifier = Modifier
+                        .layerBackdrop(mainContentBackdrop)
+                        .background(
+                            if (useLiquidGlass) MaterialTheme.colorScheme.surface
+                            else MaterialTheme.colorScheme.surfaceContainer
+                        )
+                        .padding(
+                            start = paddingValues.calculateStartPadding(layoutDirection),
+                            end = paddingValues.calculateEndPadding(layoutDirection)
+                        ),
+                    navController = navController,
+                    paddingValues = paddingValues,
+                    rootNavController = rootNavController
+                )
             }
             if (useLiquidGlass) {
                 Box(
@@ -589,7 +573,7 @@ fun LiquidBottomBar(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FileListSheet(
+private fun FileListSheet(
     viewModel: MainViewModel,
     rootNavController: NavController,
     modifier: Modifier = Modifier
@@ -600,160 +584,127 @@ fun FileListSheet(
         enabledValues = setOf(
             SheetValue.Hidden,
             SheetValue.PartiallyExpanded,
-            SheetValue.Expanded,
-        ),
+            SheetValue.Expanded
+        )
     )
-    fun deleteFile(fileNameToBeDeleted: String) {
-        viewModel.deleteDialogShow2[fileNameToBeDeleted] = true
-    }
+    var fileToClose by rememberSaveable { mutableStateOf<String?>(null) }
+
     if (viewModel.sheetShow.value) {
         ModalBottomSheet(
             modifier = modifier,
             onDismissRequest = { viewModel.sheetShow.value = false },
             sheetState = sheetState,
-            contentWindowInsets = { BottomSheetDefaults.modalWindowInsets },
+            contentWindowInsets = { BottomSheetDefaults.modalWindowInsets }
         ) {
-            LazyColumn(
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                item {
-                    Text(
-                        stringResource(
-                            R.string.choose_opened_file
-                        ),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(
-                            vertical = 4.dp,
-                            horizontal = 16.dp
-                        )
-                    )
-                }
-                items(items = AppFlags.fileList, key = { it }) {
-                    if (viewModel.deleteDialogShow2[it] == true) {
-                        DeleteFileDialog(
-                            fileName = it,
-                            onConfirm = {
-                                viewModel.deleteDialogShow2[it] =
-                                    false
-                                AppFlags.fileList.remove(it)
-                                AppFlags.readyList.remove(it)
-                                AppFlags.bytesList.remove(it)
-                            },
-                            onDismiss = {
-                                viewModel.deleteDialogShow2[it] =
-                                    false
-                            })
-                    }
-                    ListItem(
-                        modifier = Modifier.combinedClickable(
-                            onClick = {
-                                scope.launch {
-                                    sheetState.hide()
-                                }
-                                viewModel.sheetShow.value = false
-                                rootNavController.navigate("hex_editor/${it}")
-                            },
-                            onLongClick = {
-                                deleteFile(it)
-                            }
-                        ),
-                        leadingContent = {
-                            Icon(
-                                painterResource(R.drawable.ic_file),
-                                null
-                            )
-                        },
-                        colors = ListItemDefaults.colors(
-                            containerColor = Color.Transparent
-                        ),
-                        elevation = ListItemDefaults.elevation(),
-                        content = {
-                            Text(
-                                text = it,
-                                maxLines = 1,
-                                overflow = TextOverflow.MiddleEllipsis
-                            )
-                        },
-                    )
-                }
+            OpenDocumentList(
+                files = viewModel.fileList,
+                onSelect = { name ->
+                    scope.launch { sheetState.hide() }
+                    viewModel.sheetShow.value = false
+                    viewModel.selectDocument(name)
+                    rootNavController.navigate(HEX_EDITOR_ROUTE)
+                },
+                onClose = { fileToClose = it }
+            )
+            fileToClose?.takeIf { it in viewModel.fileList }?.let { name ->
+                DeleteFileDialog(
+                    fileName = name,
+                    onConfirm = {
+                        fileToClose = null
+                        viewModel.closeDocument(name)
+                    },
+                    onDismiss = { fileToClose = null }
+                )
             }
         }
     }
 }
 
-
 @Composable
-fun LiquidFileListSheet(
+private fun LiquidFileListSheet(
     viewModel: MainViewModel,
     rootNavController: NavController,
     backdrop: Backdrop,
     modifier: Modifier = Modifier
 ) {
+    var fileToClose by rememberSaveable { mutableStateOf<String?>(null) }
     LiquidBottomSheet(
         visible = viewModel.sheetShow.value,
         onDismissRequest = { viewModel.sheetShow.value = false },
         backdrop = backdrop,
         modifier = modifier
     ) {
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 600.dp)
-        ) {
-            item {
-                Box(
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = stringResource(R.string.choose_opened_file),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.align(Alignment.Center)
-                            .padding(
-                                vertical = 4.dp,
-                                horizontal = 16.dp
-                            )
-                    )
-                }
-            }
+        OpenDocumentList(
+            files = viewModel.fileList,
+            modifier = Modifier.heightIn(max = 600.dp),
+            useLiquidGlass = true,
+            onSelect = { name ->
+                viewModel.sheetShow.value = false
+                viewModel.selectDocument(name)
+                rootNavController.navigate(HEX_EDITOR_ROUTE)
+            },
+            onClose = { fileToClose = it }
+        )
+    }
+    fileToClose?.takeIf { viewModel.sheetShow.value && it in viewModel.fileList }?.let { name ->
+        DeleteFileDialog(
+            fileName = name,
+            onConfirm = {
+                fileToClose = null
+                viewModel.closeDocument(name)
+            },
+            onDismiss = { fileToClose = null }
+        )
+    }
+}
 
-            items(items = AppFlags.fileList, key = { it }) {
+@Composable
+private fun OpenDocumentList(
+    files: List<String>,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    useLiquidGlass: Boolean = false,
+    onClose: ((String) -> Unit)? = null
+) {
+    LazyColumn(modifier.fillMaxWidth()) {
+        item {
+            Text(
+                text = stringResource(R.string.choose_opened_file),
+                style = MaterialTheme.typography.titleMedium,
+                color = if (useLiquidGlass) MaterialTheme.colorScheme.onSurface else Color.Unspecified,
+                textAlign = if (useLiquidGlass) TextAlign.Center else TextAlign.Start,
+                modifier = (if (useLiquidGlass) Modifier.fillMaxWidth() else Modifier)
+                    .padding(vertical = 4.dp, horizontal = 16.dp)
+            )
+        }
+        items(files, key = { it }) { name ->
+            val onClick = { onSelect(name) }
+            val onLongClick = onClose?.let { close -> { close(name) } }
+            if (useLiquidGlass) {
                 Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = Color.Transparent
-                    ),
-                    modifier = Modifier.padding(horizontal = 8.dp)
-                        .clip(CircleShape)
+                    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                    modifier = Modifier.padding(horizontal = 8.dp).clip(CircleShape)
                 ) {
-                    ListItem(
-                        modifier = Modifier
-                            .combinedClickable(
-                                onClick = {
-                                    viewModel.sheetShow.value = false
-                                    rootNavController.navigate("hex_editor/${it}")
-                                }
-                            ),
-                        leadingContent = {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_file),
-                                contentDescription = null
-                            )
-                        },
-                        colors = ListItemDefaults.colors(
-                            containerColor = Color.Transparent
-                        ),
-                        elevation = ListItemDefaults.elevation(),
-                        content = {
-                            Text(
-                                text = it,
-                                maxLines = 1,
-                                overflow = TextOverflow.MiddleEllipsis
-                            )
-                        },
-                    )
+                    OpenDocumentRow(name, onClick, onLongClick)
                 }
+            } else {
+                OpenDocumentRow(name, onClick, onLongClick)
             }
-
         }
     }
+}
+
+@Composable
+private fun OpenDocumentRow(
+    name: String,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null
+) {
+    ListItem(
+        modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick),
+        leadingContent = { Icon(painterResource(R.drawable.ic_file), contentDescription = null) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        elevation = ListItemDefaults.elevation(),
+        content = { Text(name, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) }
+    )
 }

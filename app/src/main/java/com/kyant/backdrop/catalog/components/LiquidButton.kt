@@ -2,6 +2,7 @@ package com.kyant.backdrop.catalog.components
 
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -43,6 +44,7 @@ fun LiquidButton(
     surfaceColor: Color = Color.Unspecified,
     haveShadow: Boolean = true,
     noPadding: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
     content: @Composable RowScope.() -> Unit
 ) {
     val animationScope = rememberCoroutineScope()
@@ -50,6 +52,23 @@ fun LiquidButton(
     val interactiveHighlight = remember(animationScope) {
         InteractiveHighlight(
             animationScope = animationScope
+        )
+    }
+    val indication = if (isInteractive) null else LocalIndication.current
+    val clickModifier = if (onLongClick == null) {
+        Modifier.clickable(
+            interactionSource = null,
+            indication = indication,
+            role = Role.Button,
+            onClick = onClick
+        )
+    } else {
+        Modifier.combinedClickable(
+            interactionSource = null,
+            indication = indication,
+            role = Role.Button,
+            onClick = onClick,
+            onLongClick = onLongClick
         )
     }
 
@@ -109,12 +128,7 @@ fun LiquidButton(
                     }
                 }
             )
-            .clickable(
-                interactionSource = null,
-                indication = if (isInteractive) null else LocalIndication.current,
-                role = Role.Button,
-                onClick = onClick
-            )
+            .then(clickModifier)
             .then(
                 if (isInteractive) {
                     Modifier

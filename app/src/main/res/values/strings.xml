@@ -10,6 +10,8 @@
     <string name="save_as">Save as?</string>
     <string name="save_success">Save successfully!</string>
     <string name="save_fail">Save failed!</string>
+    <string name="open_fail">Could not open the file.</string>
+    <string name="retry_read">Read failed. Retry</string>
     <string name="open_file_2">Select another file</string>
     <string name="delete_warning_title">Warning</string>
     <string name="delete_warning_content_1">Are you sure you want to delete %1$s ?</string>
