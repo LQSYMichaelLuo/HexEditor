@@ -21,7 +21,14 @@
     <string name="no_file_warning">No files are currently open.</string>
     <string name="option">Operation options</string>
     <string name="filelist">File list</string>
-    <string name="version_name">Current version name:</string>
+    <string name="version_name">Current version name</string>
     <string name="choose_opened_file">Select an loaded file</string>
     <string name="tap_tip">Tap a byte to edit</string>
+    <string name="about">About</string>
+    <string name="github_tip">View the code on GitHub</string>
+    <string name="storage">Storage</string>
+    <string name="clean_cache_title">Clean the cache</string>
+    <string name="clean_cache_text">Clear out some unnecessary cache files.</string>
+    <string name="clean">Clean</string>
+    <string name="cleaned">Cleaned</string>
 </resources>

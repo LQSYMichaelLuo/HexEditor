@@ -19,6 +19,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import androidx.core.net.toUri
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -32,8 +33,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private val documents = mutableStateMapOf<String, OpenDocument>()
-    private val documentNames = mutableStateListOf<String>()
-    val fileList: List<String> get() = documentNames
+    val fileList: List<String>
+        field = mutableStateListOf<String>()
     var currentFileName by mutableStateOf("")
         private set
     var openingDocument by mutableStateOf(false)
@@ -49,6 +50,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun selectDocument(name: String) {
         if (name in documents) currentFileName = name
     }
+
+    fun openAssetLicense() {
+        if (openingDocument) return
+        openingDocument = true
+        viewModelScope.launch {
+            try {
+                val cacheFile = withContext(Dispatchers.IO) {
+                    val file = java.io.File(context.cacheDir, "LICENSE")
+                    if (!file.exists()) {
+                        context.assets.open("LICENSE").use { input ->
+                            file.outputStream().use { output -> input.copyTo(output) }
+                        }
+                    }
+                    file
+                }
+                openingDocument = false
+                openDocument(android.net.Uri.fromFile(cacheFile), showEditor = true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                openingDocument = false
+                showFileError(R.string.open_fail, e)
+            }
+        }
+    }
+
 
     fun createDocument() {
         val name = availableName("new_file_${System.currentTimeMillis()}")
@@ -105,8 +132,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun closeDocument(name: String) {
         val document = documents.remove(name) ?: return
-        documentNames.remove(name)
-        if (currentFileName == name) currentFileName = documentNames.lastOrNull().orEmpty()
+        fileList.remove(name)
+        if (currentFileName == name) currentFileName = fileList.lastOrNull().orEmpty()
         if (exporting !== document) runCatching { document.content.close() }
     }
 
@@ -178,7 +205,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun addDocument(name: String, document: OpenDocument) {
         documents[name] = document
-        documentNames.add(name)
+        fileList.add(name)
         selectDocument(name)
     }
 

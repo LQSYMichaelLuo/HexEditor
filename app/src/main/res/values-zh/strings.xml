@@ -22,7 +22,14 @@
     <string name="no_file_warning">未打开任何文件</string>
     <string name="option">操作选项</string>
     <string name="filelist">文件列表</string>
-    <string name="version_name">当前版本名：</string>
+    <string name="version_name">当前版本名</string>
     <string name="choose_opened_file">选择一个已有文件</string>
     <string name="tap_tip">点击一个字节进行编辑</string>
+    <string name="about">关于</string>
+    <string name="github_tip">在 Github 上查看代码</string>
+    <string name="storage">存储</string>
+    <string name="clean_cache_title">清理缓存</string>
+    <string name="clean_cache_text">清理一些无用的缓存文件。</string>
+    <string name="clean">清理</string>
+    <string name="cleaned">已清理</string>
 </resources>
