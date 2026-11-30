@@ -40,6 +40,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -58,6 +59,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.ColorUtils
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -80,7 +82,13 @@ private val PlainNibble = SpanStyle()
 @Composable
 internal fun HexGrid(state: HexEditorState, compact: Boolean, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
-    val background = if (AppFlags.useLiquidGlass.value) scheme.surface else scheme.surfaceContainer
+    val background = if (AppFlags.useLiquidGlass.value) scheme.surface else Color(
+        ColorUtils.blendARGB(
+            scheme.surfaceContainer.toArgb(),
+            scheme.surface.toArgb(),
+            0.35f
+        )
+    )
     val shape = if (compact) RectangleShape else RoundedCornerShape(8.dp)
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current

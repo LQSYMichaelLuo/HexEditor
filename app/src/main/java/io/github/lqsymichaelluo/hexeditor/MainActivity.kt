@@ -1,5 +1,6 @@
 package io.github.lqsymichaelluo.hexeditor
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -21,5 +22,19 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+        handleIntent(intent)
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_VIEW) return
+        val uri = intent.data ?: return
+        viewModel.openDocument(uri, showEditor = true)
+    }
+
 }

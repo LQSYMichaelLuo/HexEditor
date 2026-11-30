@@ -126,7 +126,7 @@ fun SettingsScreen(
                                                     stringResource(R.string.clean)
                                                 else stringResource(
                                                     R.string.cleaned
-                                                ) + CacheManager.formatSize(cacheSize),
+                                                ) + " " + CacheManager.formatSize(cacheSize),
                                                 style = MaterialTheme.typography.titleSmallEmphasized
                                             )
                                         }
@@ -231,7 +231,7 @@ fun SettingsScreen(
                                                     stringResource(R.string.clean)
                                                 else stringResource(
                                                     R.string.cleaned
-                                                ) + CacheManager.formatSize(cacheSize)
+                                                ) + " " + CacheManager.formatSize(cacheSize)
                                             )
                                         }
                                     }
