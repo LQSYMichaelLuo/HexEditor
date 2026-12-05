@@ -10,13 +10,11 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
@@ -24,21 +22,15 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -52,7 +44,6 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SheetValue
-import androidx.compose.material3.ShortNavigationBarDefaults.contentColor
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
@@ -63,9 +54,7 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -73,24 +62,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.paint
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -98,18 +80,6 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.catalog.Block
-import com.kyant.backdrop.catalog.components.LiquidBottomTab
-import com.kyant.backdrop.catalog.components.LiquidBottomTabs
-import com.kyant.backdrop.catalog.components.LiquidButton
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
 import kotlinx.coroutines.launch
 
 @Composable
@@ -119,7 +89,7 @@ fun MainScreen(
 ) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
-    val useLiquidGlass = viewModel.useLiquidGlass.value
+
     val sheetShow = viewModel.sheetShow
     val currentRoute = navBackStackEntry?.destination?.route
     val currentTitle = when (currentRoute) {
@@ -127,11 +97,7 @@ fun MainScreen(
         Screen.Settings.route -> stringResource(R.string.settings)
         else -> ""
     }
-    val tabBackdrop = rememberLayerBackdrop()
-    val mainContentBackdrop = rememberLayerBackdrop()
-    val fileListBackdrop = rememberLayerBackdrop()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    val liquidScrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val currentPaddingValues = WindowInsets.safeDrawing.asPaddingValues()
     Box(
         modifier = Modifier.fillMaxSize()
@@ -139,198 +105,83 @@ fun MainScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(fileListBackdrop)
         ) {
             Scaffold(
                 modifier = Modifier
                     .fillMaxSize()
                     .nestedScroll(
-                        when (useLiquidGlass) {
-                            false -> scrollBehavior.nestedScrollConnection
-                            true -> liquidScrollBehavior.nestedScrollConnection
-                        }
-                    )
-                    .layerBackdrop(tabBackdrop),
+                        scrollBehavior.nestedScrollConnection
+                    ),
                 floatingActionButton = {
                     AnimatedVisibility(
                         visible = currentRoute == Screen.Home.route && viewModel.fileList.isNotEmpty(),
                         enter = scaleIn(tween(300)),
                         exit = scaleOut(tween(300)),
                     ) {
-                        if (useLiquidGlass)
-                            LiquidButton(
-                                backdrop = rememberLayerBackdrop(),
-                                modifier = Modifier
-                                    .width(
-                                        64.dp
-                                    )
-                                    .height(
-                                        64.dp
-                                    ),
-                                onClick = {
-                                    sheetShow.value = true
-                                }
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_open_drawer),
-                                    contentDescription = null
-                                )
-                            }
-                        else
-                            FloatingActionButton(onClick = {
-                                sheetShow.value = true
-                            }) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_open_drawer),
-                                    contentDescription = null
-                                )
-                            }
+
+                        FloatingActionButton(onClick = {
+                            sheetShow.value = true
+                        }) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_open_drawer),
+                                contentDescription = null
+                            )
+                        }
                     }
                 },
                 topBar = {
-                    when (useLiquidGlass) {
-                        true -> {
-                            AnimatedContent(
-                                targetState = currentTitle,
-                                transitionSpec = {
-                                    fadeIn(animationSpec = tween(300)) togetherWith
-                                            fadeOut(animationSpec = tween(300))
-                                }
-                            ) { targetText ->
-                                when (currentRoute) {
-                                    Screen.Home.route -> {
-                                        CompositionLocalProvider(
-                                            LocalLayoutDirection provides LayoutDirection.Rtl
-                                        ) {
-                                            TopAppBar(
-                                                title = {
-                                                    CompositionLocalProvider(
-                                                        LocalLayoutDirection provides LayoutDirection.Ltr
-                                                    ) {
-                                                        Box(
-                                                            modifier = Modifier.fillMaxWidth()
-                                                        ) {
-                                                            Text(
-                                                                text = targetText,
-                                                                modifier = Modifier.align(Alignment.Center)
-                                                            )
-                                                        }
-                                                    }
-                                                },
-                                            )
-                                        }
-                                    }
 
-                                    Screen.Settings.route -> {
-                                        CompositionLocalProvider(
-                                            LocalLayoutDirection provides LayoutDirection.Rtl
-                                        ) {
-                                            LargeTopAppBar(
-                                                modifier = Modifier.drawBackdrop(
-                                                    backdrop = mainContentBackdrop,
-                                                    shape = { RoundedCornerShape(0.dp) },
-                                                    shadow = null,
-                                                    highlight = null,
-                                                    effects = {
-                                                        vibrancy()
-                                                        blur(
-                                                            8f.dp.toPx(),
-                                                            TileMode.Mirror
-                                                        )
-                                                        lens(24f.dp.toPx(), 24f.dp.toPx())
-                                                    }
-                                                ),
-                                                colors = TopAppBarDefaults.topAppBarColors(
-                                                    containerColor = MaterialTheme.colorScheme.surface,
-                                                    scrolledContainerColor = MaterialTheme.colorScheme.surface
-                                                ),
-                                                title = {
-                                                    CompositionLocalProvider(
-                                                        LocalLayoutDirection provides LayoutDirection.Ltr
-                                                    ) {
-
-                                                        Box(
-                                                            modifier = Modifier.fillMaxWidth()
-                                                        ) {
-                                                            Text(
-                                                                text = targetText,
-                                                                modifier = Modifier.align(Alignment.Center)
-                                                            )
-                                                        }
-                                                    }
-                                                },
-                                                scrollBehavior = liquidScrollBehavior
-                                            )
-                                        }
-                                    }
-                                }
-                            }
+                    AnimatedContent(
+                        targetState = currentTitle,
+                        transitionSpec = {
+                            fadeIn(animationSpec = tween(600)) togetherWith
+                                    fadeOut(animationSpec = tween(600))
                         }
-
-                        false -> {
-                            AnimatedContent(
-                                targetState = currentTitle,
-                                transitionSpec = {
-                                    fadeIn(animationSpec = tween(600)) togetherWith
-                                            fadeOut(animationSpec = tween(600))
-                                }
-                            ) { targetText ->
-                                when (currentRoute) {
-                                    Screen.Home.route -> {
-                                        TopAppBar(
-                                            colors = TopAppBarDefaults.topAppBarColors(
-                                                containerColor = MaterialTheme.colorScheme.surfaceContainer
-                                            ),
-                                            title = {
-                                                Text(
-                                                    text = targetText
-                                                )
-                                            }
+                    ) { targetText ->
+                        when (currentRoute) {
+                            Screen.Home.route -> {
+                                TopAppBar(
+                                    colors = TopAppBarDefaults.topAppBarColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainer
+                                    ),
+                                    title = {
+                                        Text(
+                                            text = targetText
                                         )
                                     }
+                                )
+                            }
 
-                                    Screen.Settings.route -> {
-                                        LargeTopAppBar(
-                                            colors = TopAppBarDefaults.topAppBarColors(
-                                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                                scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
-                                            ),
-                                            title = {
-                                                Text(
-                                                    text = targetText
-                                                )
-                                            },
-                                            scrollBehavior = scrollBehavior
+                            Screen.Settings.route -> {
+                                LargeTopAppBar(
+                                    colors = TopAppBarDefaults.topAppBarColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
+                                    ),
+                                    title = {
+                                        Text(
+                                            text = targetText
                                         )
-                                    }
-                                }
+                                    },
+                                    scrollBehavior = scrollBehavior
+                                )
                             }
                         }
                     }
                 },
                 bottomBar = {
-                    when (useLiquidGlass) {
-                        true -> {
-                            Spacer(Modifier.height(100.dp))
-                        }
-
-                        false -> {
-                            MaterialBottomBar(
-                                navController,
-                                currentPaddingValues
-                            )
-                        }
-                    }
+                    MaterialBottomBar(
+                        navController,
+                        currentPaddingValues
+                    )
                 }
             ) { paddingValues ->
                 val layoutDirection = LocalLayoutDirection.current
                 MainNavGraph(
                     viewModel = viewModel,
                     modifier = Modifier
-                        .layerBackdrop(mainContentBackdrop)
                         .background(
-                            if (useLiquidGlass) MaterialTheme.colorScheme.surface
-                            else MaterialTheme.colorScheme.surfaceContainer
+                            MaterialTheme.colorScheme.surfaceContainer
                         )
                         .padding(
                             start = paddingValues.calculateStartPadding(layoutDirection),
@@ -341,50 +192,20 @@ fun MainScreen(
                     rootNavController = rootNavController
                 )
             }
-            if (useLiquidGlass) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .fillMaxWidth()
-                        .padding(currentPaddingValues)
-                ) {
-                    LiquidBottomBar(
-                        tabBackdrop = tabBackdrop,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .width((128 * 2).dp),
-                        navController = navController
-                    )
-                }
-            }
         }
-        if (useLiquidGlass)
-            LiquidFileListSheet(
-                viewModel = viewModel,
-                rootNavController = rootNavController,
-                backdrop = fileListBackdrop,
-                modifier = Modifier.padding(
-                    start = currentPaddingValues.calculateStartPadding(
-                        LocalLayoutDirection.current
-                    ),
-                    end = currentPaddingValues.calculateEndPadding(
-                        LocalLayoutDirection.current
-                    )
+
+        FileListSheet(
+            viewModel = viewModel,
+            rootNavController = rootNavController,
+            modifier = Modifier.padding(
+                start = currentPaddingValues.calculateStartPadding(
+                    LocalLayoutDirection.current
+                ),
+                end = currentPaddingValues.calculateEndPadding(
+                    LocalLayoutDirection.current
                 )
             )
-        else
-            FileListSheet(
-                viewModel = viewModel,
-                rootNavController = rootNavController,
-                modifier = Modifier.padding(
-                    start = currentPaddingValues.calculateStartPadding(
-                        LocalLayoutDirection.current
-                    ),
-                    end = currentPaddingValues.calculateEndPadding(
-                        LocalLayoutDirection.current
-                    )
-                )
-            )
+        )
     }
 }
 
@@ -486,91 +307,6 @@ fun RowScope.AddItem(
     }
 }
 
-@Composable
-fun LiquidBottomBar(
-    navController: NavHostController,
-    tabBackdrop: LayerBackdrop,
-    modifier: Modifier = Modifier
-) {
-    val screens = listOf(
-        Screen.Home,
-        Screen.Settings
-    )
-
-    val haptics = LocalHapticFeedback.current
-    val navBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentDestination = navBackStackEntry?.destination
-
-    Block {
-        val initialIndex = screens.indexOfFirst { screen ->
-            currentDestination?.hierarchy?.any { it.route == screen.route } == true
-        }.coerceAtLeast(0)
-
-        var selectedTabIndex by rememberSaveable { mutableIntStateOf(initialIndex) }
-
-        LaunchedEffect(currentDestination) {
-            val newIndex = screens.indexOfFirst { screen ->
-                currentDestination?.hierarchy?.any { it.route == screen.route } == true
-            }
-            if (newIndex >= 0 && newIndex != selectedTabIndex) {
-                selectedTabIndex = newIndex
-            }
-        }
-        LiquidBottomTabs(
-            selectedTabIndex = { selectedTabIndex },
-            onTabSelected = { index ->
-                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                selectedTabIndex = index
-                navController.navigate(screens[index].route) {
-                    launchSingleTop = true
-                    restoreState = true
-                    popUpTo(navController.graph.findStartDestination().id) {
-                        saveState = true
-                    }
-                }
-            },
-            backdrop = tabBackdrop,
-            tabsCount = screens.size,
-            modifier = modifier
-                .padding(
-                    horizontal = 36f.dp,
-                    vertical = 36f.dp
-                )
-        ) {
-            screens.forEachIndexed { index, screen ->
-                LiquidBottomTab({
-                    selectedTabIndex = index
-                    navController.navigate(screen.route) {
-                        launchSingleTop = true
-                        restoreState = true
-                        popUpTo(navController.graph.findStartDestination().id) {
-                            saveState = true
-                        }
-                    }
-                }) {
-                    Box(
-                        Modifier
-                            .size(28f.dp)
-                            .paint(
-                                painter = painterResource(id = screen.icon),
-                                colorFilter = ColorFilter.tint(
-                                    if (isSystemInDarkTheme())
-                                        Color.White
-                                    else
-                                        Color.Black
-                                )
-                            )
-                    )
-                    BasicText(
-                        stringResource(id = screen.title),
-                        style = TextStyle(contentColor, 12f.sp)
-                    )
-                }
-            }
-        }
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FileListSheet(
@@ -621,49 +357,10 @@ private fun FileListSheet(
 }
 
 @Composable
-private fun LiquidFileListSheet(
-    viewModel: MainViewModel,
-    rootNavController: NavController,
-    backdrop: Backdrop,
-    modifier: Modifier = Modifier
-) {
-    var fileToClose by rememberSaveable { mutableStateOf<String?>(null) }
-    LiquidBottomSheet(
-        visible = viewModel.sheetShow.value,
-        onDismissRequest = { viewModel.sheetShow.value = false },
-        backdrop = backdrop,
-        modifier = modifier
-    ) {
-        OpenDocumentList(
-            files = viewModel.fileList,
-            modifier = Modifier.heightIn(max = 600.dp),
-            useLiquidGlass = true,
-            onSelect = { name ->
-                viewModel.sheetShow.value = false
-                viewModel.selectDocument(name)
-                rootNavController.navigate(HEX_EDITOR_ROUTE)
-            },
-            onClose = { fileToClose = it }
-        )
-    }
-    fileToClose?.takeIf { viewModel.sheetShow.value && it in viewModel.fileList }?.let { name ->
-        DeleteFileDialog(
-            fileName = name,
-            onConfirm = {
-                fileToClose = null
-                viewModel.closeDocument(name)
-            },
-            onDismiss = { fileToClose = null }
-        )
-    }
-}
-
-@Composable
 private fun OpenDocumentList(
     files: List<String>,
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
-    useLiquidGlass: Boolean = false,
     onClose: ((String) -> Unit)? = null
 ) {
     LazyColumn(modifier.fillMaxWidth()) {
@@ -671,25 +368,16 @@ private fun OpenDocumentList(
             Text(
                 text = stringResource(R.string.choose_opened_file),
                 style = MaterialTheme.typography.titleMedium,
-                color = if (useLiquidGlass) MaterialTheme.colorScheme.onSurface else Color.Unspecified,
-                textAlign = if (useLiquidGlass) TextAlign.Center else TextAlign.Start,
-                modifier = (if (useLiquidGlass) Modifier.fillMaxWidth() else Modifier)
+                color = Color.Unspecified,
+                textAlign = TextAlign.Start,
+                modifier = Modifier
                     .padding(vertical = 4.dp, horizontal = 16.dp)
             )
         }
         items(files, key = { it }) { name ->
             val onClick = { onSelect(name) }
             val onLongClick = onClose?.let { close -> { close(name) } }
-            if (useLiquidGlass) {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                    modifier = Modifier.padding(horizontal = 8.dp).clip(CircleShape)
-                ) {
-                    OpenDocumentRow(name, onClick, onLongClick)
-                }
-            } else {
-                OpenDocumentRow(name, onClick, onLongClick)
-            }
+            OpenDocumentRow(name, onClick, onLongClick)
         }
     }
 }

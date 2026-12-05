@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
 import io.github.lqsymichaelluo.hexeditor.ui.theme.HexEditorTheme
 
 class MainActivity : ComponentActivity() {
@@ -16,25 +17,25 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            HexEditorTheme {
+            HexEditorTheme(
+                darkTheme = when (AppFlags.themeMode.value) {
+                    ThemeMode.Dark -> true
+                    ThemeMode.Light -> false
+                    else -> isSystemInDarkTheme()
+                },
+                dynamicColor = AppFlags.dynamicColor.value
+            ) {
                 NavGraph(
                     viewModel = viewModel
                 )
             }
         }
-        handleIntent(intent)
+        viewModel.openExternalDocument(intent, initial = true)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        handleIntent(intent)
+        viewModel.openExternalDocument(intent)
     }
-
-    private fun handleIntent(intent: Intent?) {
-        if (intent?.action != Intent.ACTION_VIEW) return
-        val uri = intent.data ?: return
-        viewModel.openDocument(uri, showEditor = true)
-    }
-
 }

@@ -1,7 +1,10 @@
 package io.github.lqsymichaelluo.hexeditor
 
+import android.annotation.SuppressLint
 import android.app.Application
 import android.content.ActivityNotFoundException
+import android.content.ContentResolver
+import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.Log
@@ -13,26 +16,35 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.materialkolor.PaletteStyle
+import io.github.lqsymichaelluo.hexeditor.AppFlags.dynamicColor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.io.IOException
-import androidx.core.net.toUri
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val context = app
 
-    val useLiquidGlass get() = AppFlags.useLiquidGlass
     val sheetShow = mutableStateOf(false)
 
     private class OpenDocument(val content: ByteDocument, val uri: Uri?) {
         val editor = HexEditorState(content)
     }
 
+    private data class OpenRequest(
+        val uri: Uri,
+        val showEditor: Boolean,
+        val assetName: String? = null
+    )
+
     private val documents = mutableStateMapOf<String, OpenDocument>()
+    private val openRequests = ArrayDeque<OpenRequest>()
+    private var launchIntentHandled = false
     val fileList: List<String>
         field = mutableStateListOf<String>()
     var currentFileName by mutableStateOf("")
@@ -52,30 +64,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun openAssetLicense() {
-        if (openingDocument) return
-        openingDocument = true
-        viewModelScope.launch {
-            try {
-                val cacheFile = withContext(Dispatchers.IO) {
-                    val file = java.io.File(context.cacheDir, "LICENSE")
-                    if (!file.exists()) {
-                        context.assets.open("LICENSE").use { input ->
-                            file.outputStream().use { output -> input.copyTo(output) }
-                        }
-                    }
-                    file
-                }
-                openingDocument = false
-                openDocument(android.net.Uri.fromFile(cacheFile), showEditor = true)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                openingDocument = false
-                showFileError(R.string.open_fail, e)
-            }
-        }
+        val assetName = "LICENSE"
+        enqueueOpen(OpenRequest(Uri.fromFile(File(context.cacheDir, assetName)), true, assetName))
     }
 
+    internal fun openExternalDocument(intent: Intent?, initial: Boolean = false) {
+        if (initial && launchIntentHandled) return
+        launchIntentHandled = true
+        if (intent?.action != Intent.ACTION_VIEW) return
+
+        val uri = intent.data ?: intent.clipData?.takeIf { it.itemCount == 1 }?.getItemAt(0)?.uri
+        if (uri != null && (uri.scheme == ContentResolver.SCHEME_CONTENT || uri.scheme == ContentResolver.SCHEME_FILE)) {
+            openDocument(uri, showEditor = true)
+        } else {
+            Toast.makeText(context, R.string.open_invalid_uri, Toast.LENGTH_SHORT).show()
+        }
+    }
 
     fun createDocument() {
         val name = availableName("new_file_${System.currentTimeMillis()}")
@@ -83,34 +87,54 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     internal fun openDocument(uri: Uri, showEditor: Boolean = false) {
+        enqueueOpen(OpenRequest(uri, showEditor))
+    }
+
+    private fun enqueueOpen(request: OpenRequest) {
+        if (openRequests.lastOrNull() != request) openRequests.addLast(request)
         if (openingDocument) return
-        documents.entries.firstOrNull { it.value.uri == uri }?.let {
-            selectDocument(it.key)
-            if (showEditor) openEditorRequested = true
+        openingDocument = true
+        viewModelScope.launch {
+            try {
+                while (openRequests.isNotEmpty()) {
+                    openNextDocument(openRequests.removeFirst())
+                }
+            } finally {
+                openingDocument = false
+            }
+        }
+    }
+
+    private suspend fun openNextDocument(request: OpenRequest) {
+        val existing = documents.entries.firstOrNull { it.value.uri == request.uri }
+        if (existing != null) {
+            selectDocument(existing.key)
+            if (request.showEditor) openEditorRequested = true
             return
         }
 
-        openingDocument = true
-        viewModelScope.launch {
-            var opened: ByteDocument? = null
-            try {
-                val (name, bytes) = withContext(Dispatchers.IO) {
-                    val name = displayName(uri)
-                    val bytes = ByteDocument(context.openByteSource(uri) { ensureActive() })
-                    opened = bytes
-                    name to bytes
+        var opened: ByteDocument? = null
+        try {
+            val (name, bytes) = withContext(Dispatchers.IO) {
+                val name = request.assetName ?: displayName(request.uri)
+                val source = if (request.assetName != null) {
+                    context.openAssetByteSource(request.assetName) { ensureActive() }
+                } else {
+                    context.openByteSource(request.uri) { ensureActive() }
                 }
-                addDocument(availableName(name), OpenDocument(bytes, uri))
-                opened = null
-                if (showEditor) openEditorRequested = true
-            } catch (failure: CancellationException) {
-                throw failure
-            } catch (failure: Exception) {
-                showFileError(R.string.open_fail, failure)
-            } finally {
-                opened?.let { runCatching { it.close() } }
-                openingDocument = false
+                val bytes = ByteDocument(source)
+                opened = bytes
+                name to bytes
             }
+            addDocument(availableName(name), OpenDocument(bytes, request.uri))
+            opened = null
+            if (request.showEditor) openEditorRequested = true
+        } catch (failure: CancellationException) {
+            throw failure
+        } catch (failure: Exception) {
+            showFileError(R.string.open_fail, failure)
+        } finally {
+            opened?.let { runCatching { it.close() } }
         }
     }
 
@@ -214,18 +238,33 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
     }
 
+    @SuppressLint("EmptySuperCall")
     override fun onCleared() {
         documents.values.forEach { runCatching { it.content.close() } }
         exporting?.let { runCatching { it.content.close() } }
         super.onCleared()
     }
 
-    fun toggleUseLiquidGlass(useLiquidGlass: Boolean) {
-        AppFlags.useLiquidGlass.value = useLiquidGlass
-        Prefs.setUseLiquidGlass(useLiquidGlass)
+    fun toggleThemeMode(themeMode: ThemeMode) {
+        AppFlags.themeMode.value = themeMode
+        Prefs.setThemeMode(themeMode)
     }
 
-    fun print(content:Any){
+    fun toggleDynamic(dynamicColor: Boolean) {
+        AppFlags.dynamicColor.value = dynamicColor
+        Prefs.setDynamicColor(dynamicColor)
+    }
+
+    fun toggleThemeColor(themeColor: Long) {
+        AppFlags.seedColor.longValue = themeColor
+        Prefs.setThemeColor(themeColor)
+    }
+    fun togglePaletteStyle(paletteStyle: PaletteStyle) {
+        AppFlags.paletteStyle.value = paletteStyle
+        Prefs.setPaletteStyle(paletteStyle)
+    }
+
+    fun print(content: Any) {
         Toast.makeText(
             context,
             content.toString(),

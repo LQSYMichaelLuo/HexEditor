@@ -10,6 +10,7 @@ lifecycleRuntimeKtx = "2.6.1"
 activityCompose = "1.8.0"
 kotlin = "2.4.10"
 composeBom = "2026.02.01"
+materialKolorMaterial3Version = "6.1.0"
 shapes = "1.2.1"
 uiGraphics = "1.12.1"
 navigationCompose = "2.10.2"
@@ -19,6 +20,7 @@ appcompat = "1.8.0"
 adaptiveVersion = "1.3.0"
 foundation = "1.12.1"
 browser = "1.10.0"
+material3Version = "1.5.0"
 
 [libraries]
 androidx-compose-adaptive = { module = "androidx.compose.material3.adaptive:adaptive", version.ref = "adaptive" }
@@ -37,6 +39,7 @@ androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-
 androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
 androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
 kyant0-backdrop = { module = "io.github.kyant0:backdrop", version.ref = "backdropVersion" }
+materialkolor-material-kolor-material3 = { module = "com.materialkolor:material-kolor-material3", version.ref = "materialKolorMaterial3Version" }
 shapes = { module = "io.github.kyant0:shapes", version.ref = "shapes" }
 androidx-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics", version.ref = "uiGraphics" }
 androidx-navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigationCompose" }
@@ -46,6 +49,7 @@ androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version
 androidx-adaptive = { group = "androidx.compose.material3.adaptive", name = "adaptive", version.ref = "adaptiveVersion" }
 androidx-compose-foundation = { group = "androidx.compose.foundation", name = "foundation", version.ref = "foundation" }
 androidx-browser = { group = "androidx.browser", name = "browser", version.ref = "browser" }
+material3 = { group = "androidx.compose.material3", name = "material3", version.ref = "material3Version" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

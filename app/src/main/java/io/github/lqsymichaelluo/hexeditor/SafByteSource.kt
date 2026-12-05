@@ -40,6 +40,9 @@ internal fun Context.openByteSource(uri: Uri, checkActive: () -> Unit): ByteSour
     return cacheStream(input, checkActive)
 }
 
+internal fun Context.openAssetByteSource(name: String, checkActive: () -> Unit): ByteSource =
+    cacheStream(assets.open(name), checkActive)
+
 private fun Context.cacheStream(input: InputStream, checkActive: () -> Unit): ByteSource {
     var remainingFile: File? = null
     var cached: RandomAccessFile? = null

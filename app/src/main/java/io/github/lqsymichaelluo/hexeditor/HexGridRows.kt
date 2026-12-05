@@ -8,9 +8,19 @@ private const val ROW_WINDOW_MARGIN = 512
 internal fun dataRowCount(size: Long, columns: Int): Long =
     (size / columns).coerceAtMost(Long.MAX_VALUE - 1) + 1
 
-internal class HexGridViewport(heightPx: Int, val rowHeightPx: Int) {
-    val fullRows = heightPx / rowHeightPx
-    val rowsToFill = (fullRows + if (heightPx % rowHeightPx == 0) 0 else 1).coerceAtLeast(1)
+@ConsistentCopyVisibility
+internal data class HexGridViewport private constructor(
+    val fullRows: Int,
+    private val hasPartialRow: Boolean,
+    val rowHeightPx: Int
+) {
+    constructor(heightPx: Int, rowHeightPx: Int) : this(
+        heightPx / rowHeightPx,
+        heightPx % rowHeightPx != 0,
+        rowHeightPx
+    )
+
+    val rowsToFill = (fullRows + if (hasPartialRow) 1 else 0).coerceAtLeast(1)
 
     fun displayedRows(dataRows: Long): Long = maxOf(dataRows, rowsToFill.toLong())
 

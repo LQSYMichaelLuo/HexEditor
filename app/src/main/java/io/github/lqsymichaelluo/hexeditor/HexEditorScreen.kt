@@ -14,11 +14,13 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -53,6 +55,7 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -65,6 +68,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -76,8 +81,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.catalog.components.LiquidButton
 import kotlinx.coroutines.launch
 
 private val DrawerWidth = 350.dp
@@ -87,34 +90,48 @@ fun HexEditorScreen(
     viewModel: MainViewModel,
     modifier: Modifier = Modifier,
 ) {
-    val useLiquidGlass = viewModel.useLiquidGlass.value
     val fileName = viewModel.currentFileName
     val editor = viewModel.editorState(fileName)
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
 
     val saveDocument = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream"),
         onResult = viewModel::saveDocument
     )
-    val openDocument = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) viewModel.openDocument(uri)
-    }
+    val openDocument =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) viewModel.openDocument(uri)
+        }
 
     fun closeDrawer() {
         scope.launch { drawerState.close() }
+    }
+
+    fun closeSearch() {
+        focusManager.clearFocus()
+        keyboard?.hide()
+        editor?.closeSearch()
+    }
+
+    LaunchedEffect(fileName) {
+        if (drawerState.targetValue == DrawerValue.Open) drawerState.close()
     }
 
     BackHandler(
         enabled = drawerState.isOpen || drawerState.targetValue == DrawerValue.Open,
         onBack = ::closeDrawer
     )
+    BackHandler(
+        enabled = editor?.searchBarShow == true && drawerState.isClosed &&
+                drawerState.targetValue == DrawerValue.Closed,
+        onBack = ::closeSearch
+    )
 
-    val containerColor = if (useLiquidGlass) {
-        MaterialTheme.colorScheme.surface
-    } else {
+    val containerColor =
         MaterialTheme.colorScheme.surfaceContainerHigh
-    }
 
     Scaffold(
         modifier = modifier,
@@ -122,10 +139,11 @@ fun HexEditorScreen(
         topBar = {
             EditorTopBar(
                 title = if (editor != null) fileName else stringResource(R.string.no_file_warning),
-                useLiquidGlass = useLiquidGlass,
                 containerColor = containerColor,
                 drawerState = drawerState,
                 canSave = editor != null && !viewModel.savingDocument,
+                canSearch = editor != null,
+                searchOpen = editor?.searchBarShow == true,
                 onToggleDrawer = {
                     scope.launch {
                         if (drawerState.isClosed) drawerState.open() else drawerState.close()
@@ -135,17 +153,21 @@ fun HexEditorScreen(
                     viewModel.prepareSave()?.let { name ->
                         viewModel.launchDocumentPicker(saving = true) { saveDocument.launch(name) }
                     }
+                },
+                onSearch = {
+                    if (editor?.searchBarShow == true) closeSearch() else editor?.openSearch()
                 }
             )
         }
     ) { paddingValues ->
         ModalNavigationDrawer(
-            modifier = Modifier.padding(paddingValues),
+            modifier = Modifier
+                .padding(paddingValues)
+                .consumeWindowInsets(paddingValues),
             gesturesEnabled = false,
             drawerState = drawerState,
             drawerContent = {
                 EditorDrawer(
-                    useLiquidGlass = useLiquidGlass,
                     containerColor = containerColor,
                     fileNames = viewModel.fileList,
                     currentFileName = fileName,
@@ -173,7 +195,7 @@ fun HexEditorScreen(
                 }
                 key(editor) {
                     if (editor != null) {
-                        HexEditor(editor, paddingValues)
+                        HexEditor(editor, modifier = Modifier.imePadding())
                     } else if (!viewModel.openingDocument) {
                         EmptyEditor()
                     }
@@ -187,16 +209,19 @@ fun HexEditorScreen(
 @Composable
 private fun EditorTopBar(
     title: String,
-    useLiquidGlass: Boolean,
     containerColor: Color,
     drawerState: DrawerState,
     canSave: Boolean,
+    canSearch: Boolean,
+    searchOpen: Boolean,
     onToggleDrawer: () -> Unit,
-    onSave: () -> Unit
+    onSave: () -> Unit,
+    onSearch: () -> Unit
 ) {
-    val titleModifier = if (useLiquidGlass) Modifier.fillMaxWidth() else Modifier
+    val titleModifier = Modifier
     val fileListLabel = stringResource(R.string.filelist)
     val saveLabel = stringResource(R.string.save_as)
+    val searchLabel = stringResource(if (searchOpen) R.string.search_close else R.string.search)
 
     TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(containerColor = containerColor),
@@ -204,14 +229,13 @@ private fun EditorTopBar(
             Text(
                 text = title,
                 modifier = titleModifier,
-                textAlign = if (useLiquidGlass) TextAlign.Center else TextAlign.Start,
+                textAlign = TextAlign.Start,
                 maxLines = 1,
                 overflow = TextOverflow.MiddleEllipsis
             )
         },
         navigationIcon = {
             EditorToolbarButton(
-                useLiquidGlass = useLiquidGlass,
                 label = fileListLabel,
                 onClick = onToggleDrawer
             ) {
@@ -221,11 +245,26 @@ private fun EditorTopBar(
         actions = {
             TooltipBox(
                 positionProvider = rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
+                tooltip = { PlainTooltip { Text(searchLabel) } },
+                state = rememberTooltipState()
+            ) {
+                EditorToolbarButton(
+                    label = searchLabel,
+                    enabled = canSearch,
+                    onClick = onSearch
+                ) {
+                    Icon(
+                        painterResource(if (searchOpen) R.drawable.ic_close else R.drawable.ic_search),
+                        contentDescription = null
+                    )
+                }
+            }
+            TooltipBox(
+                positionProvider = rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
                 tooltip = { PlainTooltip { Text(saveLabel) } },
                 state = rememberTooltipState()
             ) {
                 EditorToolbarButton(
-                    useLiquidGlass = useLiquidGlass,
                     label = saveLabel,
                     enabled = canSave,
                     onClick = onSave
@@ -239,26 +278,13 @@ private fun EditorTopBar(
 
 @Composable
 private fun EditorToolbarButton(
-    useLiquidGlass: Boolean,
     label: String,
     onClick: () -> Unit,
     enabled: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val modifier = Modifier.semantics { contentDescription = label }
-    if (useLiquidGlass) {
-        LiquidButton(
-            onClick = { if (enabled) onClick() },
-            modifier = modifier,
-            backdrop = rememberLayerBackdrop(),
-            haveShadow = false,
-            isInteractive = false
-        ) {
-            content()
-        }
-    } else {
-        IconButton(onClick = onClick, modifier = modifier, enabled = enabled, content = content)
-    }
+    IconButton(onClick = onClick, modifier = modifier, enabled = enabled, content = content)
 }
 
 @Composable
@@ -293,7 +319,6 @@ private fun DrawerMenuIcon(drawerState: DrawerState) {
 
 @Composable
 private fun EditorDrawer(
-    useLiquidGlass: Boolean,
     containerColor: Color,
     fileNames: List<String>,
     currentFileName: String,
@@ -315,7 +340,9 @@ private fun EditorDrawer(
     }
 
     ModalDrawerSheet(
-        modifier = Modifier.width(DrawerWidth).fillMaxHeight(),
+        modifier = Modifier
+            .width(DrawerWidth)
+            .fillMaxHeight(),
         drawerContainerColor = containerColor,
         windowInsets = WindowInsets(0, 0, 0, 0)
     ) {
@@ -328,27 +355,28 @@ private fun EditorDrawer(
             }
             item {
                 EditorDrawerAction(
-                    stringResource(R.string.open_file_2), R.drawable.ic_open, useLiquidGlass, onOpen
+                    stringResource(R.string.open_file_2), R.drawable.ic_open, onOpen
                 )
             }
             item {
                 EditorDrawerAction(
                     stringResource(R.string.new_file),
                     R.drawable.ic_new,
-                    useLiquidGlass,
                     onCreate,
                     Modifier.padding(top = 2.dp)
                 )
             }
             if (fileNames.isNotEmpty()) {
                 item {
-                    DrawerHeading(stringResource(R.string.filelist), Modifier.padding(vertical = 4.dp))
+                    DrawerHeading(
+                        stringResource(R.string.filelist),
+                        Modifier.padding(vertical = 4.dp)
+                    )
                 }
             }
             items(fileNames, key = { it }) { name ->
                 EditorDocumentItem(
                     name = name,
-                    useLiquidGlass = useLiquidGlass,
                     isCurrent = name == currentFileName,
                     onClick = { onSelect(name) },
                     onLongClick = { fileToClose = name }
@@ -367,38 +395,26 @@ private fun DrawerHeading(text: String, modifier: Modifier = Modifier) {
 private fun EditorDrawerAction(
     label: String,
     icon: Int,
-    useLiquidGlass: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val buttonModifier = modifier.padding(horizontal = 12.dp)
-    if (useLiquidGlass) {
-        LiquidButton(
-            onClick = onClick,
-            backdrop = rememberLayerBackdrop(),
-            modifier = buttonModifier.fillMaxWidth().height(56.dp)
-        ) {
-            DrawerLabel(label, icon)
-        }
-    } else {
-        val colors = MaterialTheme.colorScheme
-        NavigationDrawerItem(
-            label = { DrawerLabel(label, icon) },
-            selected = false,
-            onClick = onClick,
-            modifier = buttonModifier,
-            colors = NavigationDrawerItemDefaults.colors(
-                unselectedContainerColor = colors.inversePrimary,
-                unselectedTextColor = colors.onPrimaryContainer
-            )
+    val colors = MaterialTheme.colorScheme
+    NavigationDrawerItem(
+        label = { DrawerLabel(label, icon) },
+        selected = false,
+        onClick = onClick,
+        modifier = buttonModifier,
+        colors = NavigationDrawerItemDefaults.colors(
+            unselectedContainerColor = colors.inversePrimary,
+            unselectedTextColor = colors.onPrimaryContainer
         )
-    }
+    )
 }
 
 @Composable
 private fun EditorDocumentItem(
     name: String,
-    useLiquidGlass: Boolean,
     isCurrent: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit
@@ -409,30 +425,19 @@ private fun EditorDocumentItem(
         .padding(horizontal = 12.dp)
         .fillMaxWidth()
         .semantics { selected = isCurrent }
-    if (useLiquidGlass) {
-        LiquidButton(
-            onClick = onClick,
-            onLongClick = onLongClick,
-            backdrop = rememberLayerBackdrop(),
-            surfaceColor = if (isCurrent) background else Color.Unspecified,
-            modifier = modifier.height(56.dp).padding(vertical = 1.dp)
-        ) {
+
+    Row(
+        modifier
+            .heightIn(min = 56.dp)
+            .clip(CircleShape)
+            .background(background)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick, role = Role.Tab)
+            .padding(start = 16.dp, end = 24.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        val foreground = if (isCurrent) colors.onSecondaryContainer else colors.onSurfaceVariant
+        CompositionLocalProvider(LocalContentColor provides foreground) {
             DrawerLabel(name, R.drawable.ic_file)
-        }
-    } else {
-        Row(
-            modifier
-                .heightIn(min = 56.dp)
-                .clip(CircleShape)
-                .background(background)
-                .combinedClickable(onClick = onClick, onLongClick = onLongClick, role = Role.Tab)
-                .padding(start = 16.dp, end = 24.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            val foreground = if (isCurrent) colors.onSecondaryContainer else colors.onSurfaceVariant
-            CompositionLocalProvider(LocalContentColor provides foreground) {
-                DrawerLabel(name, R.drawable.ic_file)
-            }
         }
     }
 }

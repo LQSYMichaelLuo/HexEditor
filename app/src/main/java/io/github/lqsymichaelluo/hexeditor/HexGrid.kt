@@ -62,7 +62,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.ColorUtils
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -82,7 +81,7 @@ private val PlainNibble = SpanStyle()
 @Composable
 internal fun HexGrid(state: HexEditorState, compact: Boolean, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
-    val background = if (AppFlags.useLiquidGlass.value) scheme.surface else Color(
+    val background = Color(
         ColorUtils.blendARGB(
             scheme.surfaceContainer.toArgb(),
             scheme.surface.toArgb(),
@@ -98,9 +97,7 @@ internal fun HexGrid(state: HexEditorState, compact: Boolean, modifier: Modifier
         val contentWidth = maxWidth - GutterWidth - ScrollerWidth
         val columnWidth = HexCellWidth + AsciiCellMinWidth
         val rowHeightPx = with(density) { RowHeight.roundToPx().coerceAtLeast(1) }
-        val viewport = remember(constraints.maxHeight, rowHeightPx) {
-            HexGridViewport(constraints.maxHeight, rowHeightPx)
-        }
+        val viewport = HexGridViewport(constraints.maxHeight, rowHeightPx)
         val maxColumns = ((contentWidth - DividerWidth * 2) / columnWidth).toInt().coerceIn(1, 32)
         val lastPaddingOffset = rowOffset(viewport.rowsToFill - 1L, 0, maxColumns)
         val offsetDigits = hexDigits(maxOf(state.size, lastPaddingOffset))
@@ -113,14 +110,17 @@ internal fun HexGrid(state: HexEditorState, compact: Boolean, modifier: Modifier
         val offsetWidth = naturalOffsetWidth.coerceAtMost(maxOffsetWidth)
         val dataWidth = contentWidth - offsetWidth - DividerWidth * 2
         val columns = (dataWidth / columnWidth).toInt().coerceIn(1, 32)
-        val columnsAt = with(density) {
-            val hexStart = (offsetWidth + DividerWidth).toPx()
-            val hexWidth = HexCellWidth.toPx()
-            val asciiStart = hexStart + columns * hexWidth + DividerWidth.toPx()
-            GridColumns(columns, hexStart, hexWidth, asciiStart, (contentWidth.toPx() - asciiStart) / columns)
+        val columnsAt = remember(density, offsetWidth, columns, contentWidth) {
+            with(density) {
+                val hexStart = (offsetWidth + DividerWidth).toPx()
+                val hexWidth = HexCellWidth.toPx()
+                val asciiStart = hexStart + columns * hexWidth + DividerWidth.toPx()
+                GridColumns(columns, hexStart, hexWidth, asciiStart, (contentWidth.toPx() - asciiStart) / columns)
+            }
         }
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            key(state, columns, viewport.fullRows) {
+            // Keep the list and page loader alive as the keyboard changes the viewport height.
+            key(state, columns) {
                 HexGridContent(state, columnsAt, viewport, offsetDigits, offsetWidth)
             }
         }
@@ -217,13 +217,20 @@ private fun HexGridContent(
     }
 
     LaunchedEffect(list) {
-        snapshotFlow { state.cursor?.offset to selectingRange }.drop(1).collect { (cursor, dragging) ->
-            if (cursor != null && !dragging) {
-                val row = cursor / columns
-                val visible = list.measuredRows()
-                if (visible == null || row !in visible) seekToRow(row, 0)
+        var previousCursor = state.cursor?.offset
+        var wasDragging = selectingRange
+        snapshotFlow { Triple(state.cursor?.offset, selectingRange, state.pendingSearchOffset) }
+            .collect { (cursor, dragging, match) ->
+                val target = match ?: cursor?.takeIf { it != previousCursor || wasDragging }
+                if (target != null && !dragging) {
+                    val row = target / columns
+                    val visible = list.measuredRows()
+                    if (visible == null || row !in visible) seekToRow(row, 0)
+                    if (match != null) state.finishSearchJump()
+                }
+                previousCursor = cursor
+                wasDragging = dragging
             }
-        }
     }
 
     Box(Modifier.fillMaxSize().padding(start = GutterWidth)) {

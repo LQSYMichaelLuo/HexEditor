@@ -1,27 +1,42 @@
 package io.github.lqsymichaelluo.hexeditor
 
+import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalRippleConfiguration
@@ -29,6 +44,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RippleConfiguration
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -44,16 +60,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.catalog.components.LiquidButton
-import com.kyant.backdrop.catalog.components.LiquidToggle
+import com.materialkolor.material3.dynamicColorScheme
+import io.github.lqsymichaelluo.hexeditor.Prefs.toPaletteStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+@SuppressLint("LocalContextGetResourceValueCall", "UnusedContentLambdaTargetStateParameter")
 @Composable
 fun SettingsScreen(
     viewModel: MainViewModel,
@@ -61,7 +78,6 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val useLiquidGlass by viewModel.useLiquidGlass
     var cleanEnabled by remember { mutableStateOf(true) }
     var cacheSize by remember { mutableLongStateOf(0L) }
     val haptics = LocalHapticFeedback.current
@@ -76,227 +92,330 @@ fun SettingsScreen(
             .fillMaxSize(),
         contentAlignment = Alignment.TopStart
     ) {
-        when (useLiquidGlass) {
-            true -> {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                ) {
-                    Spacer(
-                        modifier = Modifier.height(
-                            paddingValues.calculateTopPadding()
-                        )
-                    )
-                    LiquidSettingsGroupTitle(
-                        title = stringResource(R.string.storage)
-                    )
-                    LiquidGlassCard(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp),
-                        contents = listOf(
-                            {
-                                LiquidListItem(
-                                    title = stringResource(R.string.clean_cache_title),
-                                    subtitle = stringResource(R.string.clean_cache_text),
-                                    trailingContent = {
-                                        LiquidButton(
-                                            backdrop = rememberLayerBackdrop(),
-                                            modifier = Modifier.weight(1f),
-                                            surfaceColor = if (cleanEnabled)
-                                                Color.Unspecified
-                                            else
-                                                MaterialTheme.colorScheme.surfaceBright,
-                                            onClick = {
-                                                if (cleanEnabled) {
-                                                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                                                    scope.launch {
-                                                        withContext(Dispatchers.IO) {
-                                                            CacheManager.clearCache(context)
-                                                        }
-                                                    }
-                                                }
-                                                cleanEnabled = false
-                                            },
-                                            isInteractive = false
-                                        ) {
-                                            Text(
-                                                text = if (cleanEnabled)
-                                                    stringResource(R.string.clean)
-                                                else stringResource(
-                                                    R.string.cleaned
-                                                ) + " " + CacheManager.formatSize(cacheSize),
-                                                style = MaterialTheme.typography.titleSmallEmphasized
-                                            )
-                                        }
-                                    }
-                                )
-                            }
-                        )
-                    )
-                    LiquidSettingsGroupTitle(
-                        title = stringResource(R.string.theme)
-                    )
-                    LiquidGlassCard(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp),
-                        contents = listOf(
-                            {
-                                LiquidSettingsSwitchItem(
-                                    title = stringResource(R.string.useLiquidGlass),
-                                    subtitle = stringResource(R.string.useLiquidGlassDescription),
-                                    checked = viewModel.useLiquidGlass.value,
-                                    onCheckedChange = {
-                                        viewModel.toggleUseLiquidGlass(it)
-                                    }
-                                )
-                            }
-                        )
-                    )
-                    LiquidSettingsGroupTitle(
-                        title = stringResource(R.string.about)
-                    )
-                    LiquidGlassCard(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp),
-                        contents = listOf(
-                            {
-                                LiquidListItem(
-                                    title = stringResource(R.string.github_tip),
-                                    subtitle = "Apache License 2.0",
-                                    onClick = {
-                                        val intent = CustomTabsIntent.Builder()
-                                            .setShowTitle(true)
-                                            .build()
-                                        intent.launchUrl(
-                                            context,
-                                            "https://github.com/LQSYMichaelLuo/HexEditor".toUri()
-                                        )
-                                    },
-                                    onLongClick = {
-                                        viewModel.openAssetLicense()
-                                    }
-                                )
-                            },
-                            {
-                                LiquidListItem(
-                                    title = stringResource(R.string.version_name),
-                                    subtitle = getAppVersionName()
-                                )
-                            }
-                        )
-                    )
-                    Spacer(
-                        modifier = Modifier.height(124.dp)
-                    )
-                }
-            }
 
-            false -> {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(
-                            top = paddingValues.calculateTopPadding()
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    top = paddingValues.calculateTopPadding()
+                )
+        ) {
+            MaterialSettingsGroupTitle(
+                title = stringResource(R.string.storage)
+            )
+            MaterialCard(
+                contents = listOf(
+                    {
+                        MaterialListItem(
+                            title = stringResource(R.string.clean_cache_title),
+                            subtitle = stringResource(R.string.clean_cache_text),
+                            trailingContent = {
+                                Button(
+                                    onClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                                        scope.launch {
+                                            withContext(Dispatchers.IO) {
+                                                CacheManager.clearCache(context)
+                                            }
+                                        }
+                                        cleanEnabled = false
+                                    },
+                                    enabled = cleanEnabled
+                                ) {
+                                    Text(
+                                        text = if (cleanEnabled)
+                                            stringResource(R.string.clean)
+                                        else "${
+                                            stringResource(
+                                                R.string.cleaned
+                                            )
+                                        } ${
+                                            CacheManager.formatSize(cacheSize)
+                                        }"
+                                    )
+                                }
+                            },
+                            onClick = {
+                                scope.launch {
+                                    withContext(Dispatchers.IO) {
+                                        CacheManager.clearCache(context)
+                                    }
+                                }
+                                cleanEnabled = false
+                            },
+                            longClickEqualToClick = true
                         )
-                ) {
-                    MaterialSettingsGroupTitle(
-                        title = stringResource(R.string.storage)
-                    )
-                    MaterialCard(
-                        contents = listOf(
-                            {
-                                MaterialListItem(
-                                    title = stringResource(R.string.clean_cache_title),
-                                    subtitle = stringResource(R.string.clean_cache_text),
-                                    trailingContent = {
-                                        Button(
-                                            onClick = {
-                                                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                                                scope.launch {
-                                                    withContext(Dispatchers.IO) {
-                                                        CacheManager.clearCache(context)
+                    }
+                )
+            )
+            MaterialSettingsGroupTitle(
+                title = stringResource(R.string.theme)
+            )
+            MaterialCard(
+                contents = listOf(
+                    {
+                        MaterialListItem(
+                            title = stringResource(R.string.theme_mode),
+                            subtitle = stringResource(R.string.theme_mode_tip),
+                            additionalContent = {
+                                val context = LocalContext.current
+                                val options = ThemeMode.entries
+                                val selectedMode = AppFlags.themeMode.value
+
+                                Row(
+                                    modifier = Modifier
+                                        .animateContentSize(
+                                            alignment = Alignment.CenterStart,
+                                            animationSpec = spring(
+                                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                                stiffness = Spring.StiffnessMediumLow
+                                            )
+                                        ),
+                                    horizontalArrangement = Arrangement.spacedBy(1.dp)
+                                ) {
+                                    options.forEachIndexed { index, mode ->
+                                        val isSelected = selectedMode == mode
+                                        val iconResId = when (mode) {
+                                            ThemeMode.Light -> if (isSelected) R.drawable.ic_light else R.drawable.ic_sun_outline
+                                            ThemeMode.Dark -> if (isSelected) R.drawable.ic_dark else R.drawable.ic_night_outline
+                                            ThemeMode.Auto -> if (isSelected) R.drawable.ic_auto_filled else R.drawable.ic_auto
+                                        }
+                                        val titleResId = when (mode) {
+                                            ThemeMode.Light -> R.string.light_mode
+                                            ThemeMode.Dark -> R.string.dark_mode
+                                            ThemeMode.Auto -> R.string.adaptive_mode
+                                        }
+                                        val label = context.getString(titleResId)
+
+                                        ToggleButton(
+                                            checked = isSelected,
+                                            onCheckedChange = {
+                                                haptics.performHapticFeedback(HapticFeedbackType.KeyboardTap)
+                                                viewModel.toggleThemeMode(mode)
+                                            },
+                                            shapes = when (index) {
+                                                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                                options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                                            },
+                                            contentPadding = PaddingValues(
+                                                horizontal = 16.dp,
+                                                vertical = 12.dp
+                                            )
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.Center
+                                            ) {
+                                                Icon(
+                                                    painter = painterResource(id = iconResId),
+                                                    contentDescription = null
+                                                )
+                                                AnimatedVisibility(
+                                                    visible = isSelected,
+                                                    enter = expandHorizontally() + fadeIn(),
+                                                    exit = shrinkHorizontally() + fadeOut()
+                                                ) {
+                                                    Row {
+                                                        Spacer(modifier = Modifier.width(8.dp))
+                                                        Text(
+                                                            text = label,
+                                                            maxLines = 1,
+                                                            softWrap = false
+                                                        )
                                                     }
                                                 }
-                                                cleanEnabled = false
-                                            },
-                                            enabled = cleanEnabled
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        )
+                    },
+                    {
+                        MaterialListItem(
+                            title = stringResource(R.string.dynamic_color),
+                            subtitle = stringResource(R.string.dynamic_color_tip),
+                            trailingContent = {
+                                Switch(
+                                    checked = AppFlags.dynamicColor.value,
+                                    onCheckedChange = {
+                                        haptics.performHapticFeedback(
+                                            HapticFeedbackType.Confirm
+                                        )
+                                        viewModel.toggleDynamic(it)
+                                    }
+                                )
+                            },
+                            onClick = {
+                                viewModel.toggleDynamic(!AppFlags.dynamicColor.value)
+                            },
+                            longClickEqualToClick = true
+                        )
+                        AnimatedVisibility(
+                            visible = !AppFlags.dynamicColor.value
+                        ) {
+                            Column {
+                                Spacer(
+                                    modifier = Modifier.height(3.dp)
+                                )
+                                MaterialListItem(
+                                    title = stringResource(R.string.theme_color),
+                                    subtitle = stringResource(R.string.theme_color_tip),
+                                    additionalContent = {
+                                        LazyRow(
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                                         ) {
-                                            Text(
-                                                text = if (cleanEnabled)
-                                                    stringResource(R.string.clean)
-                                                else stringResource(
-                                                    R.string.cleaned
-                                                ) + " " + CacheManager.formatSize(cacheSize)
+                                            val colors = listOf(
+                                                0xFF6750A4,
+                                                0xFF4A6CF7,
+                                                0xFF1A237E,
+                                                0xFF8B5CF6,
+                                                0xFF9558B2,
+                                                0xFF1B6EF3,
+                                                0xFF0277BD,
+                                                0xFF06B6D4,
+                                                0xFF006B5E,
+                                                0xFF00BFA5,
+                                                0xFF52B788,
+                                                0xFF2E7D32,
+                                                0xFF10B981,
+                                                0xFF15803D,
+                                                0xFFCAF543,
+                                                0xFFE0A422,
+                                                0xFFB23C17,
+                                                0xFFE65100,
+                                                0xFF8D6E63,
+                                                0xFFB33B15,
+                                                0xFFEC4899,
+                                                0xFFAD1457,
+                                                0xFFF43F5E,
+                                                0xFF6B7280,
+                                                0xFF455A64,
+                                                0xFF7F6289
                                             )
+                                            colors.forEachIndexed { _, colorInt ->
+                                                item(colorInt) {
+                                                    Button(
+                                                        onClick = {
+                                                            viewModel.toggleThemeColor(
+                                                                colorInt
+                                                            )
+                                                        },
+                                                        modifier = Modifier.size(28.dp),
+                                                        shape = CircleShape,
+                                                        contentPadding = PaddingValues(0.dp),
+                                                        colors = ButtonDefaults.buttonColors(
+                                                            containerColor = dynamicColorScheme(
+                                                                seedColor = Color(colorInt),
+                                                                isDark = when (AppFlags.themeMode.value) {
+                                                                    ThemeMode.Dark -> true
+                                                                    ThemeMode.Light -> false
+                                                                    else -> isSystemInDarkTheme()
+                                                                }
+                                                            ).primary
+                                                        ),
+                                                        content = {}
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                )
+                                Spacer(
+                                    modifier = Modifier.height(3.dp)
+                                )
+                                MaterialListItem(
+                                    title = stringResource(R.string.palette_style),
+                                    subtitle = stringResource(R.string.palette_style_tip),
+                                    additionalContent = {
+                                        LazyRow(
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        ) {
+                                            val paletteStyles = listOf(
+                                                "TonalSpot",
+                                                "Neutral",
+                                                "Vibrant",
+                                                "Expressive",
+                                                "Rainbow",
+                                                "FruitSalad",
+                                                "Monochrome",
+                                                "Fidelity",
+                                                "Content"
+                                            )
+                                            paletteStyles.forEachIndexed { _, paletteStyle ->
+                                                val isSelected = paletteStyle.toPaletteStyle() == AppFlags.paletteStyle.value
+                                                item(paletteStyle) {
+                                                    FilterChip(
+                                                        selected = isSelected,
+                                                        onClick = {
+                                                            viewModel.togglePaletteStyle(
+                                                                paletteStyle.toPaletteStyle()
+                                                            )
+                                                        },
+                                                        label = { Text(paletteStyle) },
+                                                        shapes = FilterChipDefaults.shapes(),
+                                                        leadingIcon = if (isSelected) {
+                                                            {
+                                                                Icon(
+                                                                    painter = painterResource(
+                                                                        R.drawable.ic_check
+                                                                    ),
+                                                                    contentDescription = null,
+                                                                    modifier = Modifier.size(FilterChipDefaults.IconSize)
+                                                                )
+                                                            }
+                                                        } else null
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 )
                             }
-                        )
-                    )
-                    MaterialSettingsGroupTitle(
-                        title = stringResource(R.string.theme)
-                    )
-                    MaterialCard(
-                        contents = listOf(
-                            {
-                                MaterialSettingsSwitchItem(
-                                    title = stringResource(R.string.useLiquidGlass),
-                                    subtitle = stringResource(R.string.useLiquidGlassDescription),
-                                    checked = viewModel.useLiquidGlass.value,
-                                    onCheckedChange = {
-                                        viewModel.toggleUseLiquidGlass(it)
-                                    }
-                                )
-                            }
-                        )
-                    )
-                    MaterialSettingsGroupTitle(
-                        title = stringResource(R.string.about)
-                    )
-                    MaterialCard(
-                        contents = listOf(
-                            {
-                                MaterialListItem(
-                                    title = stringResource(R.string.github_tip),
-                                    subtitle = "Apache License 2.0",
-                                    onClick = {
-                                        val intent = CustomTabsIntent.Builder()
-                                            .setShowTitle(true)
-                                            .build()
-                                        intent.launchUrl(
-                                            context,
-                                            "https://github.com/LQSYMichaelLuo/HexEditor".toUri()
-                                        )
-                                    },
-                                    onLongClick = {
-                                        viewModel.openAssetLicense()
-                                    }
+                        }
+                    }
+                )
+            )
+            MaterialSettingsGroupTitle(
+                title = stringResource(R.string.about)
+            )
+            MaterialCard(
+                contents = listOf(
+                    {
+                        MaterialListItem(
+                            title = stringResource(R.string.github_tip),
+                            subtitle = "Apache License 2.0",
+                            onClick = {
+                                val intent = CustomTabsIntent.Builder()
+                                    .setShowTitle(true)
+                                    .build()
+                                intent.launchUrl(
+                                    context,
+                                    "https://github.com/LQSYMichaelLuo/HexEditor".toUri()
                                 )
                             },
-                            {
-                                MaterialListItem(
-                                    title = stringResource(R.string.version_name),
-                                    subtitle = getAppVersionName()
-                                )
+                            onLongClick = {
+                                viewModel.openAssetLicense()
                             }
                         )
-                    )
-                    Spacer(
-                        modifier = Modifier.height(
-                            124.dp
+                    },
+                    {
+                        MaterialListItem(
+                            title = stringResource(R.string.version_name),
+                            subtitle = getAppVersionName()
                         )
-                    )
-                }
-            }
+                    }
+                )
+            )
+            Spacer(
+                modifier = Modifier.height(
+                    124.dp
+                )
+            )
         }
     }
-
 }
 
 @Composable
@@ -310,70 +429,15 @@ fun MaterialSettingsGroupTitle(title: String) {
 }
 
 @Composable
-fun MaterialSettingsSwitchItem(
-    title: String,
-    subtitle: String?,
-    checked: Boolean,
-    modifier: Modifier = Modifier,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    val haptics = LocalHapticFeedback.current
-    CompositionLocalProvider(
-        LocalRippleConfiguration provides RippleConfiguration(
-            color = MaterialTheme.colorScheme.primaryContainer
-        )
-    ) {
-        ListItem(
-            onClick = {
-                onCheckedChange(!checked)
-            },
-            onLongClick = {
-                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                onCheckedChange(!checked)
-            },
-            shapes = ListItemDefaults.shapes(
-                shape = RoundedCornerShape(4.dp),
-                pressedShape = RoundedCornerShape(12.dp)
-            ),
-            modifier = modifier,
-            verticalAlignment = Alignment.CenterVertically,
-            trailingContent = {
-                Switch(
-                    checked = checked,
-                    onCheckedChange = {
-                        if (it) {
-                            haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
-                        } else {
-                            haptics.performHapticFeedback(HapticFeedbackType.ToggleOff)
-                        }
-                        onCheckedChange(it)
-                    }
-                )
-            },
-            supportingContent = {
-                subtitle?.let {
-                    Text(
-                        text = it
-                    )
-                }
-            },
-            colors = ListItemDefaults.colors(
-                containerColor = MaterialTheme.colorScheme.surfaceBright
-            ),
-            elevation = ListItemDefaults.elevation(0.dp),
-            content = { Text(title) },
-        )
-    }
-}
-
-@Composable
 fun MaterialListItem(
     title: String,
     subtitle: String?,
     modifier: Modifier = Modifier,
     trailingContent: @Composable (() -> Unit)? = null,
+    additionalContent: @Composable (() -> Unit)? = null,
     onClick: () -> Unit = {},
-    onLongClick: () -> Unit = {}
+    onLongClick: () -> Unit = {},
+    longClickEqualToClick: Boolean = false
 ) {
     val haptics = LocalHapticFeedback.current
     CompositionLocalProvider(
@@ -388,7 +452,8 @@ fun MaterialListItem(
             },
             onLongClick = {
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                onLongClick()
+                if (longClickEqualToClick) onClick()
+                else onLongClick()
             },
             shapes = ListItemDefaults.shapes(
                 shape = RoundedCornerShape(4.dp),
@@ -398,10 +463,18 @@ fun MaterialListItem(
             modifier = modifier,
             verticalAlignment = Alignment.CenterVertically,
             supportingContent = {
-                subtitle?.let {
-                    Text(
-                        text = it
-                    )
+                Column {
+                    subtitle?.let {
+                        Text(
+                            text = it
+                        )
+                    }
+                    additionalContent?.let {
+                        Spacer(
+                            modifier = Modifier.height(6.dp)
+                        )
+                        it()
+                    }
                 }
             },
             colors = ListItemDefaults.colors(
@@ -444,127 +517,6 @@ fun MaterialCard(
         }
     }
 }
-
-@Composable
-fun LiquidSettingsGroupTitle(title: String) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 28.dp, top = 16.dp, bottom = 8.dp)
-    )
-}
-
-@Composable
-fun LiquidSettingsSwitchItem(
-    modifier: Modifier = Modifier,
-    title: String,
-    subtitle: String?,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    val haptics = LocalHapticFeedback.current
-    ListItem(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier
-            .windowInsetsPadding(WindowInsets(0, 0, 0, 0))
-            .background(Color.Transparent)
-            .absolutePadding(0.dp, 0.dp, 0.dp, 0.dp)
-            .combinedClickable(
-                onLongClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onCheckedChange(!checked)
-                },
-                onClick = {
-                    if (checked) {
-                        haptics.performHapticFeedback(HapticFeedbackType.ToggleOff)
-                    } else {
-                        haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
-                    }
-                    onCheckedChange(!checked)
-                }),
-        trailingContent = {
-            LiquidToggle(
-                selected = { checked },
-                backdrop = rememberLayerBackdrop(),
-                onSelect = {
-                    if (it) {
-                        haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
-                    } else {
-                        haptics.performHapticFeedback(HapticFeedbackType.ToggleOff)
-                    }
-                    onCheckedChange(it)
-                }
-            )
-        },
-        supportingContent = { subtitle?.let { Text(it) } },
-        colors = ListItemDefaults.colors(
-            containerColor = Color.Transparent
-        ),
-        content = { Text(title) },
-    )
-}
-
-@Composable
-fun LiquidListItem(
-    modifier: Modifier = Modifier,
-    title: String,
-    subtitle: String?,
-    trailingContent: @Composable (() -> Unit)? = null,
-    onClick: () -> Unit = {},
-    onLongClick: () -> Unit = {}
-) {
-    val haptics = LocalHapticFeedback.current
-    ListItem(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier
-            .windowInsetsPadding(WindowInsets(0, 0, 0, 0))
-            .background(Color.Transparent)
-            .absolutePadding(0.dp, 0.dp, 0.dp, 0.dp)
-            .combinedClickable(
-                onLongClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onLongClick()
-                },
-                onClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                    onClick()
-                }),
-        supportingContent = { subtitle?.let { Text(it) } },
-        colors = ListItemDefaults.colors(
-            containerColor = Color.Transparent
-        ),
-        trailingContent = trailingContent,
-        content = { Text(title) },
-    )
-}
-
-@Composable
-fun LiquidGlassCard(
-    modifier: Modifier = Modifier,
-    contents: List<@Composable () -> Unit>
-) {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            contentColor = MaterialTheme.colorScheme.onSurface
-        ),
-        shape = RoundedCornerShape(24.dp),
-        modifier = modifier.fillMaxWidth()
-    ) {
-        contents.forEachIndexed { index, content ->
-            content()
-            if (index != contents.lastIndex) {
-                HorizontalDivider(
-                    modifier = Modifier
-                        .height(1.dp)
-                        .padding(horizontal = 16.dp)
-                )
-            }
-        }
-    }
-}
-
 
 @Composable
 fun getAppVersionName(): String {

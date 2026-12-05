@@ -94,36 +94,96 @@ internal class ByteDocument(private val source: ByteSource? = null) : Closeable 
         openOutput().use { output ->
             val buffer = ByteArray(minOf(COPY_BUFFER_BYTES.toLong(), snapshot.size).toInt())
             var offset = 0L
-            var editIndex = 0
             while (offset < snapshot.size) {
                 checkActive()
                 val count = minOf(buffer.size.toLong(), snapshot.size - offset).toInt()
-                val fromSource = (originalSize - offset).coerceIn(0L, count.toLong()).toInt()
-                if (fromSource != 0) source!!.read(offset, buffer, fromSource)
-                if (fromSource < count) buffer.fill(0, fromSource, count)
-
-                val end = offset + count
-                while (editIndex < snapshot.positions.size && snapshot.positions[editIndex] < end) {
-                    buffer[(snapshot.positions[editIndex] - offset).toInt()] =
-                        snapshot.values[editIndex]
-                    editIndex++
-                }
+                readSnapshot(snapshot, offset, buffer, count)
                 output.write(buffer, 0, count)
-                offset = end
+                offset += count
             }
             checkActive()
             source?.verifyLength()
         }
     }
 
-    private fun snapshotEdits(): ExportSnapshot = synchronized(lock) {
+    /**
+     * Finds a match in the edited document. Starting offsets are exclusive of the previous
+     * match so consecutive searches can find overlapping occurrences.
+     */
+    fun find(
+        pattern: ByteArray,
+        previousOffset: Long?,
+        direction: SearchDirection,
+        checkActive: () -> Unit = {}
+    ): ByteMatch? = withSource {
+        require(pattern.isNotEmpty())
+        checkActive()
+        val snapshot = snapshotEdits()
+        val lastOffset = snapshot.size - pattern.size
+        if (lastOffset < 0) return@withSource null
+        val previous = previousOffset?.takeIf { it in 0L..lastOffset }
+        val backwards = direction == SearchDirection.PREVIOUS
+        val matcher = BytePatternMatcher(if (backwards) pattern.reversedArray() else pattern)
+        val buffer = ByteArray(minOf(COPY_BUFFER_BYTES.toLong(), snapshot.size).toInt())
+        source?.verifyLength()
+
+        fun scan(offsets: LongRange): Long? {
+            if (offsets.isEmpty()) return null
+            matcher.reset()
+            val end = offsets.last + pattern.size
+            var position = if (backwards) end else offsets.first
+            while (if (backwards) position > offsets.first else position < end) {
+                checkActive()
+                val remaining = if (backwards) position - offsets.first else end - position
+                val count = minOf(remaining, buffer.size.toLong()).toInt()
+                val start = if (backwards) position - count else position
+                readSnapshot(snapshot, start, buffer, count)
+
+                val indices = if (backwards) (count - 1 downTo 0) else (0 until count)
+                for (index in indices) {
+                    if (matcher.accept(buffer[index])) {
+                        return if (backwards) start + index else start + index - pattern.size + 1
+                    }
+                }
+                position = if (backwards) start else start + count
+            }
+            return null
+        }
+
+        val offsets = if (backwards) 0L..(previous?.minus(1) ?: lastOffset)
+        else (previous?.plus(1) ?: 0L)..lastOffset
+        val match = scan(offsets)?.let { ByteMatch(it, wrapped = false) }
+            ?: previous?.let {
+                val wrappedOffsets = if (backwards) it..lastOffset else 0L..it
+                scan(wrappedOffsets)?.let { offset -> ByteMatch(offset, wrapped = true) }
+            }
+        checkActive()
+        source?.verifyLength()
+        match
+    }
+
+    private fun readSnapshot(snapshot: EditSnapshot, start: Long, target: ByteArray, count: Int) {
+        val fromSource = (originalSize - start).coerceIn(0L, count.toLong()).toInt()
+        if (fromSource != 0) source!!.read(start, target, fromSource)
+        if (fromSource < count) target.fill(0, fromSource, count)
+
+        val found = snapshot.positions.binarySearch(start)
+        var editIndex = if (found >= 0) found else -(found + 1)
+        val end = start + count
+        while (editIndex < snapshot.positions.size && snapshot.positions[editIndex] < end) {
+            target[(snapshot.positions[editIndex] - start).toInt()] = snapshot.values[editIndex]
+            editIndex++
+        }
+    }
+
+    private fun snapshotEdits(): EditSnapshot = synchronized(lock) {
         val positions = LongArray(edits.size)
         val values = ByteArray(edits.size)
         edits.entries.forEachIndexed { index, edit ->
             positions[index] = edit.key
             values[index] = edit.value
         }
-        ExportSnapshot(length, positions, values)
+        EditSnapshot(length, positions, values)
     }
 
     private inline fun <T> withSource(read: () -> T): T {
@@ -146,5 +206,5 @@ internal class ByteDocument(private val source: ByteSource? = null) : Closeable 
         if (release) source?.close()
     }
 
-    private class ExportSnapshot(val size: Long, val positions: LongArray, val values: ByteArray)
+    private class EditSnapshot(val size: Long, val positions: LongArray, val values: ByteArray)
 }

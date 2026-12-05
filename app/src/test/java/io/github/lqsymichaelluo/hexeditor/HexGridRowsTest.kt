@@ -1,10 +1,22 @@
 package io.github.lqsymichaelluo.hexeditor
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HexGridRowsTest {
+    @Test
+    fun viewportChangesOnlyWhenTheRowLayoutChanges() {
+        val viewport = HexGridViewport(heightPx = 257, rowHeightPx = 32)
+
+        assertEquals(viewport, HexGridViewport(heightPx = 287, rowHeightPx = 32))
+        assertNotEquals(viewport, HexGridViewport(heightPx = 256, rowHeightPx = 32))
+        assertNotEquals(viewport, HexGridViewport(heightPx = 288, rowHeightPx = 32))
+        assertEquals(9, viewport.rowsToFill)
+        assertTrue(viewport.canScroll(9))
+    }
+
     @Test
     fun mapsRowsBeyondIntRangeAndKeepsTheEndReachable() {
         val columns = 4

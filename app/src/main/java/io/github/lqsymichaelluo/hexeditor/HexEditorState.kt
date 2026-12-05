@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
@@ -15,6 +16,14 @@ internal data class HexCursor(
     val lowNibble: Boolean = false
 ) {
     val range: LongRange get() = minOf(anchor, offset)..maxOf(anchor, offset)
+}
+
+internal class SearchRequest(val pattern: ByteArray, val direction: SearchDirection)
+
+internal sealed interface SearchFeedback {
+    class Found(val match: ByteMatch) : SearchFeedback
+    data object NotFound : SearchFeedback
+    data object ReadFailed : SearchFeedback
 }
 
 internal class HexEditorState(private val document: ByteDocument) {
@@ -27,7 +36,18 @@ internal class HexEditorState(private val document: ByteDocument) {
         private set
     var retryCount by mutableLongStateOf(0L)
         private set
-
+    var searchBarShow by mutableStateOf(false)
+        private set
+    var searchMode by mutableStateOf(SearchMode.HEX)
+        private set
+    var searchQuery by mutableStateOf("")
+        private set
+    var searchRequest by mutableStateOf<SearchRequest?>(null)
+        private set
+    var searchFeedback by mutableStateOf<SearchFeedback?>(null)
+        private set
+    var pendingSearchOffset by mutableStateOf<Long?>(null)
+        private set
     private val pages = mutableStateMapOf<Long, ByteArray>()
     private val editRevision = mutableLongStateOf(0L)
     var viewport: HexViewport? = null
@@ -76,6 +96,62 @@ internal class HexEditorState(private val document: ByteDocument) {
         cursor = HexCursor(index, anchor)
     }
 
+    fun openSearch() {
+        searchBarShow = true
+    }
+
+    fun closeSearch() {
+        searchBarShow = false
+        searchRequest = null
+    }
+
+    fun updateSearchMode(mode: SearchMode) {
+        if (searchMode == mode) return
+        searchMode = mode
+        clearSearchFeedback()
+    }
+
+    fun updateSearchQuery(query: String) {
+        if (searchQuery == query) return
+        searchQuery = query
+        clearSearchFeedback()
+    }
+
+    fun requestSearch(pattern: ByteArray, direction: SearchDirection) {
+        if (searchRequest == null) searchRequest = SearchRequest(pattern, direction)
+    }
+
+    suspend fun runSearch(request: SearchRequest) {
+        if (searchRequest !== request) return
+        val previous = (searchFeedback as? SearchFeedback.Found)?.match?.offset
+        try {
+            val match = withContext(Dispatchers.IO) {
+                document.find(request.pattern, previous, request.direction) { ensureActive() }
+            }
+            if (searchRequest !== request) return
+            searchFeedback = if (match == null) SearchFeedback.NotFound else SearchFeedback.Found(match)
+            if (match != null) {
+                cursor = HexCursor(match.offset, match.offset + request.pattern.size - 1)
+                pendingSearchOffset = match.offset
+            }
+        } catch (failure: Exception) {
+            if (failure !is IOException && failure !is SecurityException) throw failure
+            if (searchRequest === request) searchFeedback = SearchFeedback.ReadFailed
+        } finally {
+            if (searchRequest === request) searchRequest = null
+        }
+    }
+
+    fun finishSearchJump() {
+        pendingSearchOffset = null
+    }
+
+    private fun clearSearchFeedback() {
+        searchRequest = null
+        searchFeedback = null
+        pendingSearchOffset = null
+    }
+
     fun typeDigit(value: Int) {
         val selection = cursor ?: return
         val index = selection.offset
@@ -91,6 +167,7 @@ internal class HexEditorState(private val document: ByteDocument) {
             document.setByte(index, updated.toByte(), original)
             size = maxOf(size, index + 1)
             editRevision.longValue++
+            clearSearchFeedback()
         }
 
         cursor =
