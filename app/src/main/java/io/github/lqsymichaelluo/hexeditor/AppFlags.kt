@@ -7,6 +7,6 @@ import com.materialkolor.PaletteStyle
 object AppFlags {
     val themeMode = mutableStateOf(ThemeMode.Auto)
     val dynamicColor = mutableStateOf(false)
-    val seedColor = mutableLongStateOf(0xFF888888)
+    val seedColor = mutableLongStateOf(0xFF06B6D4)
     val paletteStyle = mutableStateOf<PaletteStyle>(PaletteStyle.TonalSpot)
 }

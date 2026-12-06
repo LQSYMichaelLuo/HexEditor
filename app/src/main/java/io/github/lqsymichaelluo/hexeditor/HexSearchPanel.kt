@@ -26,12 +26,13 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,15 +40,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -181,33 +182,44 @@ private fun SearchModePicker(
 ) {
     var expanded by remember { mutableStateOf(false) }
     var hoveredIndex by remember { mutableIntStateOf(-1) }
+    var buttonHeightPx by remember { mutableIntStateOf(0) }
+    var buttonCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val itemCoordinates = remember { arrayOfNulls<LayoutCoordinates>(SearchMode.entries.size) }
+    val currentOnModeChange by rememberUpdatedState(onModeChange)
 
-    val buttonView = LocalView.current
-    val density = LocalDensity.current
-    val itemHeightPx = with(density) { 48.dp.toPx() }
-
-    var buttonTopOnScreen by remember { mutableFloatStateOf(0f) }
-    var buttonHeightPx by remember { mutableFloatStateOf(0f) }
-
-    fun select(index: Int) {
-        SearchMode.entries.getOrNull(index)?.let(onModeChange)
+    fun dismiss() {
         expanded = false
         hoveredIndex = -1
     }
 
+    fun select(index: Int) {
+        SearchMode.entries.getOrNull(index)?.let(currentOnModeChange)
+        dismiss()
+    }
+
+    fun menuIndexAt(pointerPosition: Offset): Int {
+        val button = buttonCoordinates?.takeIf { it.isAttached } ?: return -1
+        if (!pointerPosition.isSpecified) return -1
+        val screenPosition = button.localToScreen(pointerPosition)
+        if (!screenPosition.isSpecified) return -1
+
+        return itemCoordinates.indexOfFirst { item ->
+            if (item == null || !item.isAttached) return@indexOfFirst false
+            val position = item.screenToLocal(screenPosition)
+            position.isSpecified &&
+                    position.x >= 0f && position.x < item.size.width &&
+                    position.y >= 0f && position.y < item.size.height
+        }
+    }
+
     Box(modifier) {
         OutlinedButton(
-            onClick = { expanded = !expanded },
+            onClick = { if (expanded) dismiss() else expanded = true },
             contentPadding = PaddingValues(horizontal = 12.dp),
             modifier = Modifier
-                .onGloballyPositioned { cords ->
-                    val screen = IntArray(2)
-                    val inWindow = IntArray(2)
-                    buttonView.getLocationOnScreen(screen)
-                    buttonView.getLocationInWindow(inWindow)
-                    val windowOffsetY = (screen[1] - inWindow[1]).toFloat()
-                    buttonTopOnScreen = windowOffsetY + cords.positionInWindow().y
-                    buttonHeightPx = cords.size.height.toFloat()
+                .onGloballyPositioned { coordinates ->
+                    buttonCoordinates = coordinates
+                    buttonHeightPx = coordinates.size.height
                 }
                 .pointerInput(Unit) {
                     awaitEachGesture {
@@ -216,32 +228,33 @@ private fun SearchModePicker(
                         var dragged = false
                         hoveredIndex = -1
 
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        try {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
 
-                            if (change.changedToUp()) {
+                                if (!change.pressed) {
+                                    if (dragged && change.changedToUp()) {
+                                        change.consume()
+                                        select(menuIndexAt(change.position))
+                                    }
+                                    break
+                                }
+
+                                if (!dragged &&
+                                    (change.position - downPos).getDistance() > viewConfiguration.touchSlop
+                                ) {
+                                    dragged = true
+                                    expanded = true
+                                }
+
                                 if (dragged) {
                                     change.consume()
-                                    select(hoveredIndex)
+                                    hoveredIndex = menuIndexAt(change.position)
                                 }
-                                break
                             }
-
-                            if (!dragged &&
-                                (change.position - downPos).getDistance() > viewConfiguration.touchSlop
-                            ) {
-                                dragged = true
-                                expanded = true
-                            }
-
-                            if (dragged) {
-                                change.consume()
-                                val globalY = buttonTopOnScreen + change.position.y
-                                val menuTop = buttonTopOnScreen + buttonHeightPx
-                                val idx = ((globalY - menuTop) / itemHeightPx).toInt()
-                                hoveredIndex = if (idx in SearchMode.entries.indices) idx else -1
-                            }
+                        } finally {
+                            if (dragged && expanded) dismiss()
                         }
                     }
                 }
@@ -257,14 +270,18 @@ private fun SearchModePicker(
         if (expanded) {
             Popup(
                 alignment = Alignment.TopStart,
-                offset = IntOffset(0, buttonHeightPx.toInt()),
+                offset = IntOffset(0, buttonHeightPx),
                 properties = PopupProperties(
                     focusable = false,
                     dismissOnClickOutside = false,
                     usePlatformDefaultWidth = false,
                 ),
-                onDismissRequest = { expanded = false }
+                onDismissRequest = ::dismiss
             ) {
+                DisposableEffect(Unit) {
+                    onDispose { itemCoordinates.fill(null) }
+                }
+
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -282,6 +299,7 @@ private fun SearchModePicker(
                                 Modifier
                                     .fillMaxWidth()
                                     .height(48.dp)
+                                    .onGloballyPositioned { itemCoordinates[index] = it }
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(
                                         when {
@@ -290,11 +308,7 @@ private fun SearchModePicker(
                                             else -> Color.Transparent
                                         }
                                     )
-                                    .clickable {
-                                        onModeChange(option)
-                                        expanded = false
-                                        hoveredIndex = -1
-                                    }
+                                    .clickable { select(index) }
                                     .padding(horizontal = 12.dp),
                                 contentAlignment = Alignment.CenterStart
                             ) {

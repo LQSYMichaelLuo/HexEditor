@@ -10,12 +10,15 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -264,8 +267,9 @@ fun SettingsScreen(
                                     title = stringResource(R.string.theme_color),
                                     subtitle = stringResource(R.string.theme_color_tip),
                                     additionalContent = {
-                                        LazyRow(
+                                        FlowRow(
                                             horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
                                             val colors = listOf(
                                                 0xFF6750A4,
@@ -296,29 +300,43 @@ fun SettingsScreen(
                                                 0xFF7F6289
                                             )
                                             colors.forEachIndexed { _, colorInt ->
-                                                item(colorInt) {
-                                                    Button(
-                                                        onClick = {
-                                                            viewModel.toggleThemeColor(
-                                                                colorInt
+                                                val colorScheme = dynamicColorScheme(
+                                                    seedColor = Color(colorInt),
+                                                    isDark = when (AppFlags.themeMode.value) {
+                                                        ThemeMode.Dark -> true
+                                                        ThemeMode.Light -> false
+                                                        else -> isSystemInDarkTheme()
+                                                    }
+                                                )
+                                                Button(
+                                                    onClick = {
+                                                        haptics.performHapticFeedback(
+                                                            HapticFeedbackType.Confirm
+                                                        )
+                                                        viewModel.toggleThemeColor(
+                                                            colorInt
+                                                        )
+                                                    },
+                                                    modifier = Modifier.size(28.dp),
+                                                    shape = CircleShape,
+                                                    contentPadding = PaddingValues(0.dp),
+                                                    colors = ButtonDefaults.buttonColors(
+                                                        containerColor = colorScheme.primary,
+                                                        contentColor = MaterialTheme.colorScheme.onPrimary
+                                                    ),
+                                                    content = {
+                                                        AnimatedVisibility(
+                                                            visible = AppFlags.seedColor.longValue == colorInt,
+                                                            enter = fadeIn() + scaleIn(),
+                                                            exit = fadeOut() + scaleOut()
+                                                        ) {
+                                                            Icon(
+                                                                painter = painterResource(R.drawable.ic_check),
+                                                                contentDescription = null
                                                             )
-                                                        },
-                                                        modifier = Modifier.size(28.dp),
-                                                        shape = CircleShape,
-                                                        contentPadding = PaddingValues(0.dp),
-                                                        colors = ButtonDefaults.buttonColors(
-                                                            containerColor = dynamicColorScheme(
-                                                                seedColor = Color(colorInt),
-                                                                isDark = when (AppFlags.themeMode.value) {
-                                                                    ThemeMode.Dark -> true
-                                                                    ThemeMode.Light -> false
-                                                                    else -> isSystemInDarkTheme()
-                                                                }
-                                                            ).primary
-                                                        ),
-                                                        content = {}
-                                                    )
-                                                }
+                                                        }
+                                                    }
+                                                )
                                             }
                                         }
                                     }
@@ -330,8 +348,9 @@ fun SettingsScreen(
                                     title = stringResource(R.string.palette_style),
                                     subtitle = stringResource(R.string.palette_style_tip),
                                     additionalContent = {
-                                        LazyRow(
+                                        FlowRow(
                                             horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
                                             val paletteStyles = listOf(
                                                 "TonalSpot",
@@ -345,30 +364,38 @@ fun SettingsScreen(
                                                 "Content"
                                             )
                                             paletteStyles.forEachIndexed { _, paletteStyle ->
-                                                val isSelected = paletteStyle.toPaletteStyle() == AppFlags.paletteStyle.value
-                                                item(paletteStyle) {
-                                                    FilterChip(
-                                                        selected = isSelected,
-                                                        onClick = {
-                                                            viewModel.togglePaletteStyle(
-                                                                paletteStyle.toPaletteStyle()
-                                                            )
-                                                        },
-                                                        label = { Text(paletteStyle) },
-                                                        shapes = FilterChipDefaults.shapes(),
-                                                        leadingIcon = if (isSelected) {
-                                                            {
-                                                                Icon(
-                                                                    painter = painterResource(
-                                                                        R.drawable.ic_check
-                                                                    ),
-                                                                    contentDescription = null,
-                                                                    modifier = Modifier.size(FilterChipDefaults.IconSize)
+                                                val isSelected =
+                                                    paletteStyle.toPaletteStyle() == AppFlags.paletteStyle.value
+
+                                                FilterChip(
+                                                    modifier = Modifier
+                                                        .padding(0.dp)
+                                                        .height(36.dp),
+                                                    selected = isSelected,
+                                                    onClick = {
+                                                        haptics.performHapticFeedback(
+                                                            HapticFeedbackType.Confirm
+                                                        )
+                                                        viewModel.togglePaletteStyle(
+                                                            paletteStyle.toPaletteStyle()
+                                                        )
+                                                    },
+                                                    label = { Text(paletteStyle) },
+                                                    shapes = FilterChipDefaults.shapes(),
+                                                    leadingIcon = if (isSelected) {
+                                                        {
+                                                            Icon(
+                                                                painter = painterResource(
+                                                                    R.drawable.ic_check
+                                                                ),
+                                                                contentDescription = null,
+                                                                modifier = Modifier.size(
+                                                                    FilterChipDefaults.IconSize
                                                                 )
-                                                            }
-                                                        } else null
-                                                    )
-                                                }
+                                                            )
+                                                        }
+                                                    } else null
+                                                )
                                             }
                                         }
                                     }

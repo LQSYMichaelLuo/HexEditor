@@ -17,7 +17,7 @@ object Prefs {
         AppFlags.dynamicColor.value =
             sp.getBoolean("dynamicColor", true)
         AppFlags.seedColor.longValue =
-            sp.getLong("seedColor", 0xFF888888)
+            sp.getLong("seedColor", 0xFF06B6D4)
         AppFlags.paletteStyle.value =
             (sp.getString("paletteStyle", "TonalSpot") ?: "TonalSpot").toPaletteStyle()
     }
