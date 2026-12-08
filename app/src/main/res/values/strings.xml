@@ -115,4 +115,13 @@
     <string name="invalid_address">Invalid address</string>
     <string name="redo">Redo</string>
     <string name="undo">Undo</string>
+    <string name="acknowledgements">Acknowledgements</string>
+    <string name="acknowledgements_list">Acknowledgements list</string>
+    <string name="acknowledgements_tip">Special thanks to these open-source projects for helping make this project possible.</string>
+    <string name="open_ack">Open Source Acknowledgments</string>
+    <string name="thanks_text">HexEditor was made possible by these great open-source projects. Thank you to every open-source contributor.</string>
+    <string name="thanks_text_2">&amp; all developers who have contributed to the Android open-source ecosystem.</string>
+    <string name="androidx_des">Jetpack Core Components, providing declarative UI, navigation, lifecycle management, and activity integration for HexEditor.</string>
+    <string name="m3_des">Material You implementation in Compose, providing dynamic color and modern components for HexEditor.</string>
+    <string name="kolor_des">Compose Multiplatform library for generating dynamic Material 3 color schemes from a seed color</string>
 </resources>

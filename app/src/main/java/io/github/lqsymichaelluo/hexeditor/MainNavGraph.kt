@@ -70,7 +70,10 @@ fun MainNavGraph(
         ) {
             SettingsScreen(
                 viewModel = viewModel,
-                paddingValues = paddingValues
+                paddingValues = paddingValues,
+                openAcknowledgementsScreen = {
+                    rootNavController.navigate("acknowledgements")
+                }
             )
         }
     }

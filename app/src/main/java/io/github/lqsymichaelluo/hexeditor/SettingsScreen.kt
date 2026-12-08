@@ -66,6 +66,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.materialkolor.PaletteStyle
 import com.materialkolor.material3.dynamicColorScheme
 import io.github.lqsymichaelluo.hexeditor.Prefs.toStyleKey
@@ -78,6 +79,7 @@ import kotlinx.coroutines.withContext
 fun SettingsScreen(
     viewModel: MainViewModel,
     paddingValues: PaddingValues,
+    openAcknowledgementsScreen: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -385,6 +387,14 @@ fun SettingsScreen(
                             onLongClick = {
                                 viewModel.openAssetLicense()
                             }
+                        )
+                    },
+                    {
+                        MaterialListItem(
+                            title = stringResource(R.string.acknowledgements_list),
+                            subtitle = stringResource(R.string.acknowledgements_tip),
+                            onClick = openAcknowledgementsScreen,
+                            longClickEqualToClick = true
                         )
                     },
                     {

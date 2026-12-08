@@ -26,6 +26,13 @@ fun NavGraph(
         composable(HEX_EDITOR_ROUTE) {
             HexEditorScreen(viewModel = viewModel)
         }
+        composable("acknowledgements"){
+            AcknowledgementsScreen(
+                onBack = {
+                    navController.popBackStack()
+                }
+            )
+        }
     }
     LaunchedEffect(viewModel.openEditorRequested) {
         if (viewModel.takeOpenEditorRequest() && navController.currentDestination?.route != HEX_EDITOR_ROUTE) {

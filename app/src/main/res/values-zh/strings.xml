@@ -116,4 +116,13 @@
     <string name="invalid_address">无效的地址</string>
     <string name="redo">重做</string>
     <string name="undo">撤销</string>
+    <string name="acknowledgements">致谢</string>
+    <string name="acknowledgements_list">致谢列表</string>
+    <string name="acknowledgements_tip">特别感谢这些开源项目，让本项目的开发成为可能。</string>
+    <string name="open_ack">开源致谢</string>
+    <string name="thanks_text">HexEditor 的诞生离不开这些优秀的开源项目。感谢每一位开源贡献者。</string>
+    <string name="thanks_text_2">以及所有为 Android 开源生态做出贡献的开发者</string>
+    <string name="androidx_des">Jetpack 核心组件，为 HexEditor 提供声明式 UI、导航、生命周期管理及 Activity 集成</string>
+    <string name="m3_des">Material You 设计系统在 Compose 中的实现，提供动态配色与现代组件</string>
+    <string name="kolor_des">从种子色生成 Material 3 动态配色方案的 Compose Multiplatform 库</string>
 </resources>
