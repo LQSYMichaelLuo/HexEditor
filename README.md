@@ -114,11 +114,11 @@ app/src/main/java/io/github/lqsymichaelluo/hexeditor/
 3. Tap any byte in the hex view to select it.
 4. Type hex digits (first digit = high nibble, second = low nibble).
 5. Use the top bar for:
-   - **Search**
-   - **Go to Offset**
-   - **Undo / Redo**
-   - **Save As**
-   - **File Analysis**
+  - **Search**
+  - **Go to Offset**
+  - **Undo / Redo**
+  - **Save As**
+  - **File Analysis**
 6. Open the navigation drawer to manage multiple open files.
 
 ---
