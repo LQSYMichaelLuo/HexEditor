@@ -122,7 +122,17 @@
     <string name="open_ack">开源致谢</string>
     <string name="thanks_text">HexEditor 的诞生离不开这些优秀的开源项目。感谢每一位开源贡献者。</string>
     <string name="thanks_text_2">以及所有为 Android 开源生态做出贡献的开发者</string>
-    <string name="androidx_des">Jetpack 核心组件，为 HexEditor 提供声明式 UI、导航、生命周期管理及 Activity 集成</string>
+    <string name="ktx_des">为 Android 框架 API 提供 Kotlin 扩展，简化常用 API 调用</string>
+    <string name="appcompat_des">提供向下兼容的 Activity、Fragment 及 Material 主题支持</string>
+    <string name="lifecycle_des">生命周期感知组件，管理 Compose 与 ViewModel 的状态生命周期</string>
+    <string name="activity_des">在 Compose 中集成 Activity Result API、返回手势等能力</string>
+    <string name="nav_des">Compose 声明式导航，处理页面跳转、返回栈与深链接</string>
+    <string name="browser_des">Chrome Custom Tabs 支持库，在应用内以安全、可定制的方式打开网页链接</string>
+    <string name="compose_bom_des">Jetpack Compose 版本清单（Bill of Materials），统一管理各 Compose 库版本</string>
+    <string name="compose_ui_des">Compose 声明式 UI 工具包，含 ui、ui-graphics、ui-tooling 及工具预览/测试清单</string>
+    <string name="compose_foundation_des">Compose 基础布局与绘制组件，构建滚动、手势与自定义 UI 的底层能力</string>
     <string name="m3_des">Material You 设计系统在 Compose 中的实现，提供动态配色与现代组件</string>
-    <string name="kolor_des">从种子色生成 Material 3 动态配色方案的 Compose Multiplatform 库</string>
+    <string name="adaptive_des">面向折叠屏、平板等大屏设备的自适应布局组件（如 ListDetailPaneScaffold）</string>
+    <string name="kolor_des">从种子色生成 Material 3 动态配色方案，支持 Compose Multiplatform</string>
+    <string name="junit_des">Java/Kotlin 单元测试框架，用于核心逻辑的本地测试</string>
 </resources>

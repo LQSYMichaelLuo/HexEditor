@@ -121,7 +121,17 @@
     <string name="open_ack">Open Source Acknowledgments</string>
     <string name="thanks_text">HexEditor was made possible by these great open-source projects. Thank you to every open-source contributor.</string>
     <string name="thanks_text_2">&amp; all developers who have contributed to the Android open-source ecosystem.</string>
-    <string name="androidx_des">Jetpack Core Components, providing declarative UI, navigation, lifecycle management, and activity integration for HexEditor.</string>
-    <string name="m3_des">Material You implementation in Compose, providing dynamic color and modern components for HexEditor.</string>
-    <string name="kolor_des">Compose Multiplatform library for generating dynamic Material 3 color schemes from a seed color</string>
+    <string name="ktx_des">Kotlin extensions for Android framework APIs, simplifying common API calls.</string>
+    <string name="appcompat_des">Backward-compatible Activity, Fragment, and Material Theme Support, providing backward-compatible support for Activities, Fragments, and Material theming.</string>
+    <string name="lifecycle_des">Lifecycle-aware components, managing the state lifecycle of Compose and ViewModel.</string>
+    <string name="activity_des">Integration of Activity Result API, predictive back gesture, and related capabilities in Compose.</string>
+    <string name="nav_des">Declarative navigation for Compose, handling screen transitions, back stack, and deep links.</string>
+    <string name="browser_des">Chrome Custom Tabs support library, opening web links securely and customizably within the app.</string>
+    <string name="compose_bom_des">Jetpack Compose Bill of Materials (BOM), providing unified version management across all Compose libraries.</string>
+    <string name="compose_ui_des">Compose declarative UI toolkit, including  \"ui\",  \"ui-graphics\",  \"ui-tooling\", along with tooling preview and test manifest.</string>
+    <string name="compose_foundation_des">Compose foundation layout and drawing components, providing the low-level building blocks for scrolling, gestures, and custom UI.</string>
+    <string name="m3_des">Material You (Material 3) for Compose, providing dynamic color and modern components.</string>
+    <string name="adaptive_des">Adaptive layout components for large screens such as foldables and tablets (e.g.  \"ListDetailPaneScaffold\"), powering responsive layouts for list-detail and related pane-based UI.</string>
+    <string name="kolor_des">Compose Multiplatform library for generating dynamic Material 3 color schemes from a seed color.</string>
+    <string name="junit_des">Java/Kotlin unit testing framework, for local testing of core logic.</string>
 </resources>

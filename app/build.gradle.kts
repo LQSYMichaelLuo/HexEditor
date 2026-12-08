@@ -71,7 +71,6 @@ dependencies {
     implementation(libs.material3)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
-    implementation(libs.shapes)
     implementation(libs.androidx.compose.adaptive)
     testImplementation(libs.junit)
     implementation(libs.materialkolor.material.kolor.material3)

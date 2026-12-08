@@ -2,6 +2,7 @@ package io.github.lqsymichaelluo.hexeditor
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -26,9 +27,9 @@ fun NavGraph(
         composable(HEX_EDITOR_ROUTE) {
             HexEditorScreen(viewModel = viewModel)
         }
-        composable("acknowledgements"){
+        composable("acknowledgements") {
             AcknowledgementsScreen(
-                onBack = {
+                onBack = dropUnlessResumed {
                     navController.popBackStack()
                 }
             )

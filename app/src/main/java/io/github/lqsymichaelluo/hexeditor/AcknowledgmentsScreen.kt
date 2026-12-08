@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.PolygonShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -37,8 +38,56 @@ import androidx.core.net.toUri
 
 val thankList = listOf(
     OpenSourceProject(
-        name = "AndroidX (Compose / Navigation / Lifecycle / Activity)",
-        description = R.string.androidx_des,
+        name = "AndroidX Core KTX",
+        description = R.string.ktx_des,
+        license = "Apache-2.0",
+        url = "https://github.com/androidx/androidx"
+    ),
+    OpenSourceProject(
+        name = "AndroidX AppCompat",
+        description = R.string.appcompat_des,
+        license = "Apache-2.0",
+        url = "https://github.com/androidx/androidx"
+    ),
+    OpenSourceProject(
+        name = "AndroidX Lifecycle Runtime KTX",
+        description = R.string.lifecycle_des,
+        license = "Apache-2.0",
+        url = "https://github.com/androidx/androidx"
+    ),
+    OpenSourceProject(
+        name = "AndroidX Activity Compose",
+        description = R.string.activity_des,
+        license = "Apache-2.0",
+        url = "https://github.com/androidx/androidx"
+    ),
+    OpenSourceProject(
+        name = "AndroidX Navigation Compose",
+        description = R.string.nav_des,
+        license = "Apache-2.0",
+        url = "https://github.com/androidx/androidx"
+    ),
+    OpenSourceProject(
+        name = "AndroidX Browser",
+        description = R.string.browser_des,
+        license = "Apache-2.0",
+        url = "https://github.com/androidx/androidx"
+    ),
+    OpenSourceProject(
+        name = "Compose BOM",
+        description = R.string.compose_bom_des,
+        license = "Apache-2.0",
+        url = "https://github.com/androidx/androidx"
+    ),
+    OpenSourceProject(
+        name = "Compose UI",
+        description = R.string.compose_ui_des,
+        license = "Apache-2.0",
+        url = "https://github.com/androidx/androidx"
+    ),
+    OpenSourceProject(
+        name = "Compose Foundation",
+        description = R.string.compose_foundation_des,
         license = "Apache-2.0",
         url = "https://github.com/androidx/androidx"
     ),
@@ -46,16 +95,27 @@ val thankList = listOf(
         name = "Compose Material 3",
         description = R.string.m3_des,
         license = "Apache-2.0",
-        url = "https://github.com/androidx/androidx/tree/androidx-main/compose/material3"
+        url = "https://github.com/androidx/androidx"
+    ),
+    OpenSourceProject(
+        name = "Compose Material 3 Adaptive",
+        description = R.string.adaptive_des,
+        license = "Apache-2.0",
+        url = "https://github.com/androidx/androidx"
     ),
     OpenSourceProject(
         name = "MaterialKolor",
         description = R.string.kolor_des,
         license = "MIT",
         url = "https://github.com/jordond/materialkolor"
+    ),
+    OpenSourceProject(
+        name = "JUnit 4",
+        description = R.string.junit_des,
+        license = "Eclipse Public License 1.0",
+        url = "https://github.com/junit-team/junit4"
     )
 )
-
 @Composable
 fun AcknowledgementsScreen(
     onBack: () -> Unit = {},
