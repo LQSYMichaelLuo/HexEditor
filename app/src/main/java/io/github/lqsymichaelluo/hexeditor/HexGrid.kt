@@ -119,7 +119,6 @@ internal fun HexGrid(state: HexEditorState, compact: Boolean, modifier: Modifier
             }
         }
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            // Keep the list and page loader alive as the keyboard changes the viewport height.
             key(state, columns) {
                 HexGridContent(state, columnsAt, viewport, offsetDigits, offsetWidth)
             }
@@ -233,6 +232,16 @@ private fun HexGridContent(
             }
     }
 
+    LaunchedEffect(list, state.pendingJumpOffset) {
+        val target = state.pendingJumpOffset ?: return@LaunchedEffect
+        if (!selectingRange) {
+            val row = target / columns
+            val visible = list.measuredRows()
+            if (visible == null || row !in visible) seekToRow(row, 0)
+            state.consumeJumpOffset()
+        }
+    }
+
     Box(Modifier.fillMaxSize().padding(start = GutterWidth)) {
         LazyColumn(
             modifier = Modifier
@@ -258,7 +267,7 @@ private fun HexGridContent(
                                     point.y > height -> 24f
                                     else -> 0f
                                 }
-                                    if (step != 0f && listCanScroll) scope.launch { list.scrollBy(step) }
+                                if (step != 0f && listCanScroll) scope.launch { list.scrollBy(step) }
                                 hitTest(point.copy(y = point.y.coerceIn(0f, height - 1)))?.let(state::extendRange)
                             }
                         },

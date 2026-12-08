@@ -10,6 +10,87 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
+private const val MAX_UNDO_STEPS = 100
+
+internal sealed interface UndoAction {
+    val position: Long
+    fun undo(document: ByteDocument): Long
+    fun redo(document: ByteDocument): Long
+}
+
+internal class OverwriteAction(
+    override val position: Long,
+    val newBytes: ByteArray,
+    val oldBytes: ByteArray,
+    val oldSize: Long,
+    val newSize: Long
+) : UndoAction {
+    override fun undo(document: ByteDocument): Long {
+        document.overwrite(position, oldBytes, newBytes)
+        if (newSize > oldSize) {
+            document.deleteArray(oldSize, newSize - oldSize)
+        }
+        return oldSize
+    }
+    override fun redo(document: ByteDocument): Long {
+        document.overwrite(position, newBytes, oldBytes)
+        if (newSize > oldSize) {
+            document.insertArray(oldSize, ByteArray((newSize - oldSize).toInt()))
+        }
+        return newSize
+    }
+}
+
+internal class InsertAction(
+    override val position: Long,
+    val bytes: ByteArray
+) : UndoAction {
+    override fun undo(document: ByteDocument): Long {
+        return document.deleteArray(position, bytes.size.toLong())
+    }
+    override fun redo(document: ByteDocument): Long {
+        return document.insertArray(position, bytes)
+    }
+}
+
+internal class DeleteAction(
+    override val position: Long,
+    val deletedBytes: ByteArray
+) : UndoAction {
+    override fun undo(document: ByteDocument): Long {
+        return document.insertArray(position, deletedBytes)
+    }
+    override fun redo(document: ByteDocument): Long {
+        return document.deleteArray(position, deletedBytes.size.toLong())
+    }
+}
+
+internal class SetByteAction(
+    override val position: Long,
+    val newValue: Byte,
+    val oldValue: Byte,
+    val sourceValue: Byte
+) : UndoAction {
+    override fun undo(document: ByteDocument): Long {
+        document.setByte(position, oldValue, sourceValue)
+        return document.size
+    }
+    override fun redo(document: ByteDocument): Long {
+        document.setByte(position, newValue, sourceValue)
+        return document.size
+    }
+}
+
+internal data class FileAnalysisResult(
+    val size: Long,
+    val detectedType: String,
+    val zeroCount: Long,
+    val ffCount: Long,
+    val asciiRatio: Double,
+    val entropy: Double,
+    val topBytes: List<Pair<Int, Long>>
+)
+
 internal data class HexCursor(
     val offset: Long,
     val anchor: Long = offset,
@@ -25,7 +106,9 @@ internal sealed interface SearchFeedback {
     data object NotFound : SearchFeedback
     data object ReadFailed : SearchFeedback
 }
-
+enum class AddressMode(val radix: Int) {
+    HEX(16), DEC(10), OCT(8)
+}
 internal class HexEditorState(private val document: ByteDocument) {
     val originalSize = document.originalSize
     var size by mutableLongStateOf(document.size)
@@ -48,9 +131,136 @@ internal class HexEditorState(private val document: ByteDocument) {
         private set
     var pendingSearchOffset by mutableStateOf<Long?>(null)
         private set
+    var pendingJumpOffset by mutableStateOf<Long?>(null)
+        private set
+    var goToBarShow by mutableStateOf(false)
+        private set
+    var goToQuery by mutableStateOf("")
+        private set
+    var goToMode by mutableStateOf(AddressMode.HEX)
+        private set
+
+    var canUndo by mutableStateOf(false)
+        private set
+    var canRedo by mutableStateOf(false)
+        private set
+
     private val pages = mutableStateMapOf<Long, ByteArray>()
     private val editRevision = mutableLongStateOf(0L)
+    private val undoStack = ArrayDeque<UndoAction>()
+    private val redoStack = ArrayDeque<UndoAction>()
     var viewport: HexViewport? = null
+
+    init {
+        if (size == 0L) {
+            cursor = HexCursor(0)
+        }
+    }
+
+    val copyRange: LongRange?
+        get() {
+            val range = cursor?.range ?: return null
+            return (range.first..minOf(range.last, size - 1)).takeUnless { it.isEmpty() }
+        }
+
+    val pasteOffset: Long?
+        get() = cursor?.range?.first ?: if (size == 0L) 0L else null
+
+    suspend fun copyBytes(range: LongRange): String = withContext(Dispatchers.IO) {
+        val count = range.last - range.first + 1
+        require(count in 1L..MAX_CLIPBOARD_BYTES.toLong())
+        document.readBytes(range.first, count.toInt()).toClipboardHex()
+    }
+
+    suspend fun pasteBytes(start: Long, bytes: ByteArray) {
+        require(bytes.size in 1..MAX_CLIPBOARD_BYTES)
+        val oldSize = size
+        val (original, newSize) = withContext(Dispatchers.IO) {
+            val orig = document.readOriginalBytes(start, bytes.size)
+            val sz = document.overwrite(start, bytes, orig)
+            orig to sz
+        }
+
+        pushAction(OverwriteAction(start, bytes, original, oldSize, newSize))
+
+        size = newSize
+        editRevision.longValue++
+        clearSearchFeedback()
+        cursor = HexCursor(start, start + bytes.size - 1)
+    }
+
+    suspend fun insertBytes(start: Long, bytes: ByteArray) {
+        require(start in 0L..size)
+        require(bytes.isNotEmpty())
+
+        val insertSize = bytes.size.toLong()
+        val newSize = withContext(Dispatchers.IO) {
+            document.insertArray(start, bytes)
+        }
+
+        pushAction(InsertAction(start, bytes))
+
+        size = newSize
+        pages.clear()
+        retryCount++
+        editRevision.longValue++
+        clearSearchFeedback()
+        cursor = HexCursor(start + insertSize - 1, start)
+    }
+
+    fun deleteBytes(range: LongRange) {
+        require(!range.isEmpty())
+        val count = range.last - range.first + 1
+
+        val deletedBytes = document.readBytes(range.first, count.toInt())
+        size = document.deleteArray(range.first, count)
+
+        pushAction(DeleteAction(range.first, deletedBytes))
+
+        pages.clear()
+        retryCount++
+        editRevision.longValue++
+        clearSearchFeedback()
+        cursor = if (size == 0L) HexCursor(0) else HexCursor(minOf(range.first, size - 1))
+    }
+
+    fun undo() {
+        val action = undoStack.removeLastOrNull() ?: return
+        size = action.undo(document)
+        redoStack.addLast(action)
+        updateUndoRedoState()
+
+        pages.clear()
+        retryCount++
+        editRevision.longValue++
+        clearSearchFeedback()
+        cursor = if (size == 0L) HexCursor(0) else HexCursor(action.position.coerceIn(0L, size - 1))
+    }
+
+    fun redo() {
+        val action = redoStack.removeLastOrNull() ?: return
+        size = action.redo(document)
+        undoStack.addLast(action)
+        updateUndoRedoState()
+
+        pages.clear()
+        retryCount++
+        editRevision.longValue++
+        clearSearchFeedback()
+        cursor = if (size == 0L) HexCursor(0) else HexCursor(action.position.coerceIn(0L, size - 1))
+    }
+
+    private fun pushAction(action: UndoAction) {
+        undoStack.addLast(action)
+        if (undoStack.size > MAX_UNDO_STEPS) undoStack.removeFirst()
+        redoStack.clear()
+        updateUndoRedoState()
+    }
+
+    private fun updateUndoRedoState() {
+        canUndo = undoStack.isNotEmpty()
+        canRedo = redoStack.isNotEmpty()
+    }
 
     fun byteAt(index: Long): Int? {
         if (index < 0) return null
@@ -61,21 +271,47 @@ internal class HexEditorState(private val document: ByteDocument) {
     fun displayBytes(start: Long, columns: Int): IntArray {
         editRevision.longValue
         val values = IntArray(columns) { -1 }
-        val originalColumns = (originalSize - start).coerceIn(0L, columns.toLong()).toInt()
-        var column = 0
-        while (column < originalColumns) {
-            val offset = start + column
-            val indexInPage = (offset % PAGE_BYTES).toInt()
-            val count = minOf(originalColumns - column, PAGE_BYTES - indexInPage)
-            pages[offset / PAGE_BYTES]?.let { page ->
-                for (index in 0 until count) {
-                    values[column + index] = page[indexInPage + index].toInt() and 0xFF
-                }
-            }
-            column += count
+        if (start >= size) {
+            document.applyEdits(start, values)
+            return values
         }
-        val columnsThroughEof = (size - start).coerceIn(-1L, columns - 1L).toInt() + 1
-        values.fill(0, originalColumns, columnsThroughEof)
+
+        val visibleCount = (size - start).coerceIn(0L, columns.toLong()).toInt()
+        val visibleEnd = start + visibleCount
+
+        var column = 0
+        var offset = start
+        while (offset < visibleEnd) {
+            val pageIndex = offset / PAGE_BYTES
+            val inPage = (offset % PAGE_BYTES).toInt()
+            val chunkEnd = minOf(visibleEnd, (pageIndex + 1) * PAGE_BYTES)
+            val chunkLen = (chunkEnd - offset).toInt()
+            val page = pages[pageIndex]
+
+            if (page == null) {
+                if (offset >= originalSize) {
+                    for (i in 0 until chunkLen) {
+                        values[column + i] = 0
+                    }
+                }
+                offset = chunkEnd
+                column += chunkLen
+                continue
+            }
+
+            val readable = (page.size - inPage).coerceAtLeast(0)
+            val knownLen = minOf(chunkLen, readable)
+            for (i in 0 until knownLen) {
+                values[column + i] = page[inPage + i].toInt() and 0xFF
+            }
+            for (i in knownLen until chunkLen) {
+                values[column + i] = 0
+            }
+
+            column += chunkLen
+            offset = chunkEnd
+        }
+
         document.applyEdits(start, values)
         return values
     }
@@ -83,9 +319,45 @@ internal class HexEditorState(private val document: ByteDocument) {
     fun canType(): Boolean =
         cursor?.offset?.let { it < Long.MAX_VALUE && originalByte(it) != null } ?: false
 
-    private fun originalByte(index: Long): Byte? =
-        if (index >= originalSize) 0
-        else pages[index / PAGE_BYTES]?.get((index % PAGE_BYTES).toInt())
+    fun openGoTo() {
+        goToBarShow = true
+        closeSearch()
+    }
+
+    fun closeGoTo() {
+        goToBarShow = false
+        goToQuery = ""
+    }
+
+    fun updateGoToQuery(query: String) {
+        goToQuery = query
+    }
+
+    fun updateGoToMode(mode: AddressMode) {
+        goToMode = mode
+        goToQuery = ""
+    }
+
+    fun jumpTo(offset: Long) {
+        if (offset in 0L until size) {
+            cursor = HexCursor(offset)
+            pendingJumpOffset = offset
+        }
+    }
+
+    fun consumeJumpOffset() {
+        pendingJumpOffset = null
+    }
+
+    private fun originalByte(index: Long): Byte? {
+        if (index < 0) return null
+        if (index >= size) return 0
+        if (index >= originalSize) return 0
+
+        val page = pages[index / PAGE_BYTES] ?: return null
+        val idx = (index % PAGE_BYTES).toInt()
+        return if (idx < page.size) page[idx] else 0
+    }
 
     fun select(index: Long) {
         cursor = HexCursor(index)
@@ -98,6 +370,7 @@ internal class HexEditorState(private val document: ByteDocument) {
 
     fun openSearch() {
         searchBarShow = true
+        closeGoTo()
     }
 
     fun closeSearch() {
@@ -129,7 +402,8 @@ internal class HexEditorState(private val document: ByteDocument) {
                 document.find(request.pattern, previous, request.direction) { ensureActive() }
             }
             if (searchRequest !== request) return
-            searchFeedback = if (match == null) SearchFeedback.NotFound else SearchFeedback.Found(match)
+            searchFeedback =
+                if (match == null) SearchFeedback.NotFound else SearchFeedback.Found(match)
             if (match != null) {
                 cursor = HexCursor(match.offset, match.offset + request.pattern.size - 1)
                 pendingSearchOffset = match.offset
@@ -156,6 +430,23 @@ internal class HexEditorState(private val document: ByteDocument) {
         val selection = cursor ?: return
         val index = selection.offset
         if (index == Long.MAX_VALUE) return
+
+        if (index >= size) {
+            val byteValue = if (selection.lowNibble) {
+                value.toByte()
+            } else {
+                (value shl 4).toByte()
+            }
+            val bytes = byteArrayOf(byteValue)
+            document.insertArray(index, bytes)
+            pushAction(InsertAction(index, bytes))
+            size = document.size
+            editRevision.longValue++
+            clearSearchFeedback()
+            cursor = if (selection.lowNibble) HexCursor(index + 1) else HexCursor(index, lowNibble = true)
+            return
+        }
+
         val original = originalByte(index) ?: return
         val current = (document.editedByte(index) ?: original).toInt() and 0xFF
         val updated = if (selection.lowNibble) {
@@ -163,15 +454,15 @@ internal class HexEditorState(private val document: ByteDocument) {
         } else {
             (value shl 4) or (current and 0x0F)
         }
-        if (updated != current || index == size) {
+
+        if (updated != current) {
             document.setByte(index, updated.toByte(), original)
-            size = maxOf(size, index + 1)
+            pushAction(SetByteAction(index, updated.toByte(), current.toByte(), original))
             editRevision.longValue++
             clearSearchFeedback()
         }
 
-        cursor =
-            if (selection.lowNibble) HexCursor(index + 1) else HexCursor(index, lowNibble = true)
+        cursor = if (selection.lowNibble) HexCursor(index + 1) else HexCursor(index, lowNibble = true)
     }
 
     fun retryRead() {
@@ -179,7 +470,7 @@ internal class HexEditorState(private val document: ByteDocument) {
     }
 
     suspend fun loadPages(visible: LongRange, selectedPage: Long?) {
-        val lastPage = (originalSize - 1) / PAGE_BYTES
+        val lastPage = if (size == 0L) -1L else (size - 1) / PAGE_BYTES
         val requested = buildSet {
             addAll(visible)
             selectedPage?.let { add(it) }
@@ -192,14 +483,105 @@ internal class HexEditorState(private val document: ByteDocument) {
         pages.keys.filterNot { it in requested }.forEach { pages.remove(it) }
         var failed = false
         for (page in requested) {
-            if (page in pages) continue
+            val expected = (size - page * PAGE_BYTES).coerceIn(0L, PAGE_BYTES.toLong()).toInt()
+            if (expected == 0) continue
+
+            val pageStart = page * PAGE_BYTES
+            if (pageStart >= originalSize) continue
+
+            val existing = pages[page]
+            if (existing != null && existing.size >= expected) continue
             try {
-                pages[page] = withContext(Dispatchers.IO) { document.readPage(page) }
+                pages[page] = withContext(Dispatchers.IO) {
+                    document.readOriginalBytes(pageStart, expected)
+                }
             } catch (failure: Exception) {
                 if (failure !is IOException && failure !is SecurityException) throw failure
                 if (page in visible || page == selectedPage) failed = true
             }
         }
         failedRead = failed
+    }
+
+    suspend fun analyzeFile(): FileAnalysisResult = withContext(Dispatchers.Default) {
+        val totalSize = document.size
+        if (totalSize == 0L) {
+            return@withContext FileAnalysisResult(0L, "Empty File", 0L, 0L, 0.0, 0.0, emptyList())
+        }
+
+        val byteCounts = LongArray(256)
+        val bufferSize = 1024 * 1024
+        var offset = 0L
+        var asciiCount = 0L
+        val magicBytes = ByteArray(16)
+
+        var isFirstChunk = true
+        while (offset < totalSize) {
+            ensureActive()
+            val chunkSize = minOf(bufferSize.toLong(), totalSize - offset).toInt()
+            val chunk = document.readBytes(offset, chunkSize)
+
+            if (isFirstChunk) {
+                val magicCount = minOf(16, chunk.size)
+                chunk.copyInto(magicBytes, 0, 0, magicCount)
+                isFirstChunk = false
+            }
+
+            for (byte in chunk) {
+                val b = byte.toInt() and 0xFF
+                byteCounts[b]++
+                if (b in 0x20..0x7E || b == 0x09 || b == 0x0A || b == 0x0D) {
+                    asciiCount++
+                }
+            }
+            offset += chunkSize
+        }
+
+        val zeroCount = byteCounts[0x00]
+        val ffCount = byteCounts[0xFF]
+        val asciiRatio = asciiCount.toDouble() / totalSize
+
+        var entropy = 0.0
+        for (count in byteCounts) {
+            if (count > 0) {
+                val p = count.toDouble() / totalSize
+                entropy -= p * (kotlin.math.ln(p) / kotlin.math.ln(2.0))
+            }
+        }
+
+        val topBytes = byteCounts.withIndex()
+            .sortedByDescending { it.value }
+            .take(5)
+            .map { it.index to it.value }
+
+        val detectedType = when {
+            magicBytes.startsWith(0x50, 0x4B, 0x03, 0x04) -> "ZIP / APK / JAR"
+            magicBytes.startsWith(0x89, 0x50, 0x4E, 0x47) -> "PNG Image"
+            magicBytes.startsWith(0xFF, 0xD8, 0xFF) -> "JPEG Image"
+            magicBytes.startsWith(0x25, 0x50, 0x44, 0x46) -> "PDF Document"
+            magicBytes.startsWith(0x7F, 0x45, 0x4C, 0x46) -> "ELF Executable"
+            magicBytes.startsWith(0x1F, 0x8B) -> "GZIP Archive"
+            magicBytes.startsWith(0x37, 0x7A, 0xBC, 0xAF) -> "7z Archive"
+            magicBytes.startsWith(0x52, 0x61, 0x72, 0x21) -> "RAR Archive"
+            else -> "Unknown / Raw Data"
+        }
+
+        FileAnalysisResult(
+            size = totalSize,
+            detectedType = detectedType,
+            zeroCount = zeroCount,
+            ffCount = ffCount,
+            asciiRatio = asciiRatio,
+            entropy = entropy,
+            topBytes = topBytes
+        )
+    }
+
+    private fun ByteArray.startsWith(vararg bytes: Int): Boolean {
+        if (this.size < bytes.size) return false
+        for (i in bytes.indices) {
+            if ((this[i].toInt() and 0xFF) != bytes[i]) return false
+        }
+        return true
     }
 }

@@ -16,6 +16,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -26,6 +28,7 @@ fun HomeScreen(
     viewModel: MainViewModel,
     rootNavController: NavHostController
 ) {
+    val haptics = LocalHapticFeedback.current
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -52,6 +55,7 @@ fun HomeScreen(
         Column {
             Button(
                 onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                     openFile()
                 }
             ) {
@@ -75,6 +79,7 @@ fun HomeScreen(
             )
             Button(
                 onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                     newFile()
                 }
             ) {

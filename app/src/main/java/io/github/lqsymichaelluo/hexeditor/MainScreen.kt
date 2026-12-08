@@ -130,7 +130,6 @@ fun MainScreen(
                     }
                 },
                 topBar = {
-
                     AnimatedContent(
                         targetState = currentTitle,
                         transitionSpec = {
@@ -314,6 +313,7 @@ private fun FileListSheet(
     rootNavController: NavController,
     modifier: Modifier = Modifier
 ) {
+    val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val sheetState = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
@@ -326,6 +326,7 @@ private fun FileListSheet(
     var fileToClose by rememberSaveable { mutableStateOf<String?>(null) }
 
     if (viewModel.sheetShow.value) {
+        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
         ModalBottomSheet(
             modifier = modifier,
             onDismissRequest = { viewModel.sheetShow.value = false },
@@ -335,6 +336,7 @@ private fun FileListSheet(
             OpenDocumentList(
                 files = viewModel.fileList,
                 onSelect = { name ->
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                     scope.launch { sheetState.hide() }
                     viewModel.sheetShow.value = false
                     viewModel.selectDocument(name)
@@ -346,10 +348,14 @@ private fun FileListSheet(
                 DeleteFileDialog(
                     fileName = name,
                     onConfirm = {
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                         fileToClose = null
                         viewModel.closeDocument(name)
                     },
-                    onDismiss = { fileToClose = null }
+                    onDismiss = {
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        fileToClose = null
+                    }
                 )
             }
         }
@@ -363,6 +369,7 @@ private fun OpenDocumentList(
     modifier: Modifier = Modifier,
     onClose: ((String) -> Unit)? = null
 ) {
+    val haptics = LocalHapticFeedback.current
     LazyColumn(modifier.fillMaxWidth()) {
         item {
             Text(
@@ -376,7 +383,10 @@ private fun OpenDocumentList(
         }
         items(files, key = { it }) { name ->
             val onClick = { onSelect(name) }
-            val onLongClick = onClose?.let { close -> { close(name) } }
+            val onLongClick = onClose?.let {  close -> {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                close(name)
+            } }
             OpenDocumentRow(name, onClick, onLongClick)
         }
     }

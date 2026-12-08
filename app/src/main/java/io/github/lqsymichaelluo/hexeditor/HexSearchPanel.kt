@@ -43,11 +43,13 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -67,6 +69,7 @@ internal fun HexSearchPanel(
     state: HexEditorState,
     modifier: Modifier = Modifier
 ) {
+    val haptic = LocalHapticFeedback.current
     val mode = state.searchMode
     val radix = mode.radix
     val query = state.searchQuery
@@ -83,6 +86,7 @@ internal fun HexSearchPanel(
     fun search(direction: SearchDirection) {
         val bytes = pattern ?: return
         if (searching) return
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         focusManager.clearFocus()
         keyboard?.hide()
         state.requestSearch(bytes, direction)
@@ -123,6 +127,7 @@ internal fun HexSearchPanel(
                 trailingIcon = if (query.isNotEmpty()) {
                     {
                         IconButton(onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             state.updateSearchQuery("")
                             focusRequester.requestFocus()
                             keyboard?.show()
@@ -180,6 +185,7 @@ private fun SearchModePicker(
     onModeChange: (SearchMode) -> Unit,
     modifier: Modifier
 ) {
+    val haptic = LocalHapticFeedback.current
     var expanded by remember { mutableStateOf(false) }
     var hoveredIndex by remember { mutableIntStateOf(-1) }
     var buttonHeightPx by remember { mutableIntStateOf(0) }
@@ -193,7 +199,10 @@ private fun SearchModePicker(
     }
 
     fun select(index: Int) {
-        SearchMode.entries.getOrNull(index)?.let(currentOnModeChange)
+        SearchMode.entries.getOrNull(index)?.let {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            currentOnModeChange(it)
+        }
         dismiss()
     }
 
@@ -214,7 +223,10 @@ private fun SearchModePicker(
 
     Box(modifier) {
         OutlinedButton(
-            onClick = { if (expanded) dismiss() else expanded = true },
+            onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                if (expanded) dismiss() else expanded = true
+            },
             contentPadding = PaddingValues(horizontal = 12.dp),
             modifier = Modifier
                 .onGloballyPositioned { coordinates ->
@@ -246,11 +258,18 @@ private fun SearchModePicker(
                                 ) {
                                     dragged = true
                                     expanded = true
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 }
 
                                 if (dragged) {
                                     change.consume()
-                                    hoveredIndex = menuIndexAt(change.position)
+                                    val newHovered = menuIndexAt(change.position)
+                                    if (newHovered != hoveredIndex) {
+                                        if (newHovered != -1) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
+                                        hoveredIndex = newHovered
+                                    }
                                 }
                             }
                         } finally {

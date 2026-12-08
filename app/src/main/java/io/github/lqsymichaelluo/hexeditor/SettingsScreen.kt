@@ -14,11 +14,11 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -37,8 +37,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Card
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -59,6 +57,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -67,8 +66,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import com.materialkolor.PaletteStyle
 import com.materialkolor.material3.dynamicColorScheme
-import io.github.lqsymichaelluo.hexeditor.Prefs.toPaletteStyle
+import io.github.lqsymichaelluo.hexeditor.Prefs.toStyleKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -267,9 +267,9 @@ fun SettingsScreen(
                                     title = stringResource(R.string.theme_color),
                                     subtitle = stringResource(R.string.theme_color_tip),
                                     additionalContent = {
-                                        FlowRow(
+                                        LazyRow(
                                             horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                            //verticalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
                                             val colors = listOf(
                                                 0xFF6750A4,
@@ -300,43 +300,45 @@ fun SettingsScreen(
                                                 0xFF7F6289
                                             )
                                             colors.forEachIndexed { _, colorInt ->
-                                                val colorScheme = dynamicColorScheme(
-                                                    seedColor = Color(colorInt),
-                                                    isDark = when (AppFlags.themeMode.value) {
-                                                        ThemeMode.Dark -> true
-                                                        ThemeMode.Light -> false
-                                                        else -> isSystemInDarkTheme()
-                                                    }
-                                                )
-                                                Button(
-                                                    onClick = {
-                                                        haptics.performHapticFeedback(
-                                                            HapticFeedbackType.Confirm
-                                                        )
-                                                        viewModel.toggleThemeColor(
-                                                            colorInt
-                                                        )
-                                                    },
-                                                    modifier = Modifier.size(28.dp),
-                                                    shape = CircleShape,
-                                                    contentPadding = PaddingValues(0.dp),
-                                                    colors = ButtonDefaults.buttonColors(
-                                                        containerColor = colorScheme.primary,
-                                                        contentColor = MaterialTheme.colorScheme.onPrimary
-                                                    ),
-                                                    content = {
-                                                        AnimatedVisibility(
-                                                            visible = AppFlags.seedColor.longValue == colorInt,
-                                                            enter = fadeIn() + scaleIn(),
-                                                            exit = fadeOut() + scaleOut()
-                                                        ) {
-                                                            Icon(
-                                                                painter = painterResource(R.drawable.ic_check),
-                                                                contentDescription = null
-                                                            )
+                                                item(colorInt) {
+                                                    val colorScheme = dynamicColorScheme(
+                                                        seedColor = Color(colorInt),
+                                                        isDark = when (AppFlags.themeMode.value) {
+                                                            ThemeMode.Dark -> true
+                                                            ThemeMode.Light -> false
+                                                            else -> isSystemInDarkTheme()
                                                         }
-                                                    }
-                                                )
+                                                    )
+                                                    Button(
+                                                        onClick = {
+                                                            haptics.performHapticFeedback(
+                                                                HapticFeedbackType.Confirm
+                                                            )
+                                                            viewModel.toggleThemeColor(
+                                                                colorInt
+                                                            )
+                                                        },
+                                                        modifier = Modifier.size(28.dp),
+                                                        shape = CircleShape,
+                                                        contentPadding = PaddingValues(0.dp),
+                                                        colors = ButtonDefaults.buttonColors(
+                                                            containerColor = colorScheme.primary,
+                                                            contentColor = MaterialTheme.colorScheme.onPrimary
+                                                        ),
+                                                        content = {
+                                                            AnimatedVisibility(
+                                                                visible = AppFlags.seedColor.longValue == colorInt,
+                                                                enter = fadeIn() + scaleIn(),
+                                                                exit = fadeOut() + scaleOut()
+                                                            ) {
+                                                                Icon(
+                                                                    painter = painterResource(R.drawable.ic_check),
+                                                                    contentDescription = null
+                                                                )
+                                                            }
+                                                        }
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -347,57 +349,14 @@ fun SettingsScreen(
                                 MaterialListItem(
                                     title = stringResource(R.string.palette_style),
                                     subtitle = stringResource(R.string.palette_style_tip),
-                                    additionalContent = {
-                                        FlowRow(
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            val paletteStyles = listOf(
-                                                "TonalSpot",
-                                                "Neutral",
-                                                "Vibrant",
-                                                "Expressive",
-                                                "Rainbow",
-                                                "FruitSalad",
-                                                "Monochrome",
-                                                "Fidelity",
-                                                "Content"
-                                            )
-                                            paletteStyles.forEachIndexed { _, paletteStyle ->
-                                                val isSelected =
-                                                    paletteStyle.toPaletteStyle() == AppFlags.paletteStyle.value
-
-                                                FilterChip(
-                                                    modifier = Modifier
-                                                        .padding(0.dp)
-                                                        .height(36.dp),
-                                                    selected = isSelected,
-                                                    onClick = {
-                                                        haptics.performHapticFeedback(
-                                                            HapticFeedbackType.Confirm
-                                                        )
-                                                        viewModel.togglePaletteStyle(
-                                                            paletteStyle.toPaletteStyle()
-                                                        )
-                                                    },
-                                                    label = { Text(paletteStyle) },
-                                                    shapes = FilterChipDefaults.shapes(),
-                                                    leadingIcon = if (isSelected) {
-                                                        {
-                                                            Icon(
-                                                                painter = painterResource(
-                                                                    R.drawable.ic_check
-                                                                ),
-                                                                contentDescription = null,
-                                                                modifier = Modifier.size(
-                                                                    FilterChipDefaults.IconSize
-                                                                )
-                                                            )
-                                                        }
-                                                    } else null
-                                                )
+                                    trailingContent = {
+                                        PaletteStylePicker(
+                                            selectedStyle = AppFlags.paletteStyle.value,
+                                            onSelect = {
+                                                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                                                viewModel.togglePaletteStyle(it)
                                             }
-                                        }
+                                        )
                                     }
                                 )
                             }
@@ -555,4 +514,61 @@ fun getAppVersionName(): String {
         e.printStackTrace()
         "Unknown"
     }
+}
+
+private val PaletteStyles = listOf(
+    PaletteStyle.TonalSpot, PaletteStyle.Neutral, PaletteStyle.Vibrant,
+    PaletteStyle.Expressive, PaletteStyle.Rainbow, PaletteStyle.FruitSalad,
+    PaletteStyle.Monochrome, PaletteStyle.Fidelity, PaletteStyle.Content
+)
+
+@Composable
+private fun PaletteStylePicker(selectedStyle: PaletteStyle, onSelect: (PaletteStyle) -> Unit) {
+    DragToOpenMenu(
+        items = PaletteStyles,
+        onItemSelected = { style -> onSelect(style) },
+        modifier = Modifier.clip(CircleShape),
+        triggerContent = {
+            Row(
+                modifier = Modifier
+                    .border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.outline,
+                        shape = RoundedCornerShape(20.dp)
+                    )
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = selectedStyle.toStyleKey(),
+                    style = MaterialTheme.typography.labelLarge
+                )
+                Spacer(Modifier.width(4.dp))
+                Icon(
+                    painterResource(R.drawable.baseline_keyboard_arrow_down_24),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        },
+        itemContent = { style, _ ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = style.toStyleKey(),
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.weight(1f)
+                )
+                if (style == selectedStyle) {
+                    Spacer(Modifier.width(8.dp))
+                    Icon(
+                        painterResource(R.drawable.ic_check),
+                        contentDescription = null
+                    )
+                }
+            }
+        }
+    )
 }
