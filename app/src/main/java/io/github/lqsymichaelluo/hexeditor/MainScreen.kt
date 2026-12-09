@@ -118,7 +118,6 @@ fun MainScreen(
                         enter = scaleIn(tween(300)),
                         exit = scaleOut(tween(300)),
                     ) {
-
                         FloatingActionButton(onClick = {
                             sheetShow.value = true
                         }) {

@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException
 import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.OpenableColumns
 import android.util.Log
 import android.widget.Toast
@@ -77,7 +78,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (uri != null && (uri.scheme == ContentResolver.SCHEME_CONTENT || uri.scheme == ContentResolver.SCHEME_FILE)) {
             openDocument(uri, showEditor = true)
         } else {
-            Toast.makeText(context, R.string.open_invalid_uri, Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getAppString(R.string.open_invalid_uri), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -115,7 +116,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
         var opened: ByteDocument? = null
         try {
-            val (name, bytes) = withContext(Dispatchers.IO) {
+            val [name, bytes] = withContext(Dispatchers.IO) {
                 val name = request.assetName ?: displayName(request.uri)
                 val source = if (request.assetName != null) {
                     context.openAssetByteSource(request.assetName) { ensureActive() }
@@ -185,7 +186,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         checkActive = { ensureActive() }
                     )
                 }
-                Toast.makeText(context, R.string.save_success, Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getAppString(R.string.save_success), Toast.LENGTH_SHORT).show()
             } catch (failure: CancellationException) {
                 throw failure
             } catch (failure: Exception) {
@@ -234,8 +235,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun showFileError(message: Int, failure: Exception) {
-        Log.w("HexEditor", context.getString(message), failure)
-        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        val text = context.getAppString(message)
+        Log.w("HexEditor", text, failure)
+        Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
     }
 
     @SuppressLint("EmptySuperCall")
@@ -259,9 +261,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         AppFlags.seedColor.longValue = themeColor
         Prefs.setThemeColor(themeColor)
     }
+
+    fun toggleFontSize(fontSize: Int) {
+        AppFlags.fontSize.intValue = fontSize
+        Prefs.setFontSize(fontSize)
+    }
+
     fun togglePaletteStyle(paletteStyle: PaletteStyle) {
         AppFlags.paletteStyle.value = paletteStyle
         Prefs.setPaletteStyle(paletteStyle)
+    }
+
+    fun toggleAppLanguage(language: AppLanguage) {
+        if (AppFlags.appLanguage.value == language) return
+        AppFlags.appLanguage.value = language
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            Prefs.setAppLanguage(language)
+        }
+        applyAppLanguage(context, language)
+    }
+
+    fun toggleStartShowByte(byte: Int){
+        AppFlags.startShowByte.intValue = byte
+        Prefs.setStartShowByte(byte)
+    }
+
+    fun toggleStopShowByte(byte: Int){
+        AppFlags.stopShowByte.intValue = byte
+        Prefs.setStopShowByte(byte)
     }
 
     fun print(content: Any) {

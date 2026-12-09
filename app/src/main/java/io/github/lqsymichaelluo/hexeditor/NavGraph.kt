@@ -34,6 +34,23 @@ fun NavGraph(
                 }
             )
         }
+        composable("templates") {
+            TemplateManagerScreen(
+                onBack = dropUnlessResumed {
+                    navController.popBackStack()
+                },
+                readManual = {
+                    navController.navigate("templates_manual")
+                }
+            )
+        }
+        composable("templates_manual") {
+            StructureTemplateManualScreen(
+                onBack = dropUnlessResumed {
+                    navController.popBackStack()
+                }
+            )
+        }
     }
     LaunchedEffect(viewModel.openEditorRequested) {
         if (viewModel.takeOpenEditorRequest() && navController.currentDestination?.route != HEX_EDITOR_ROUTE) {

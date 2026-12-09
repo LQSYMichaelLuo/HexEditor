@@ -1,0 +1,20 @@
+{
+  "name": "Sun AU",
+  "extensions": ["au","snd"],
+  "signatures": [{"hex":"2E736E64"}],
+  "endian": "big",
+  "root": {
+    "name": "Sun AU",
+    "fields": [
+      {"kind":"magic","name":"Magic","value":"2E736E64"},
+      {"kind":"scalar","name":"DataOffset","type":"u32"},
+      {"kind":"scalar","name":"DataSize","type":"u32"},
+      {"kind":"scalar","name":"Encoding","type":"u32"},
+      {"kind":"scalar","name":"SampleRate","type":"u32"},
+      {"kind":"scalar","name":"Channels","type":"u32"},
+      {"kind":"bytes","name":"Annotation","lengthExpr":"DataOffset - $offset"},
+      {"kind":"bytes","name":"AudioData","lengthExpr":"DataSize","if":"DataSize != 0xFFFFFFFF"},
+      {"kind":"bytes","name":"AudioData","lengthExpr":"$remaining","if":"DataSize == 0xFFFFFFFF"}
+    ]
+  }
+}

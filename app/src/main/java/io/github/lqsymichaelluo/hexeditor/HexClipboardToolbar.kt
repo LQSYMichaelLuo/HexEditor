@@ -34,9 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -61,7 +59,7 @@ internal fun HexClipboardToolbar(state: HexEditorState) {
     val clipboard = remember(context) {
         context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     }
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberEditorHaptics()
     val scope = rememberCoroutineScope()
     var pasteRequest by remember(state) { mutableStateOf<PasteRequest?>(null) }
     var deleteRequest by remember(state) { mutableStateOf<DeleteRequest?>(null) }
@@ -74,6 +72,7 @@ internal fun HexClipboardToolbar(state: HexEditorState) {
 
     LaunchedEffect(feedback) {
         if (feedback != null) {
+            if (feedback?.isError == true) haptic.reject() else haptic.confirm()
             delay(4000.milliseconds)
             feedback = null
         }
@@ -83,7 +82,7 @@ internal fun HexClipboardToolbar(state: HexEditorState) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             OutlinedButton(
                 onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    haptic.tick()
                     val selection = state.copyRange ?: return@OutlinedButton
                     val count = selection.last - selection.first + 1
                     if (count > MAX_CLIPBOARD_BYTES) {
@@ -139,7 +138,7 @@ internal fun HexClipboardToolbar(state: HexEditorState) {
             }
             FilledTonalButton(
                 onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    haptic.tick()
                     val offset = state.pasteOffset ?: return@FilledTonalButton
                     feedback = null
                     val clip = runCatching { clipboard.primaryClip }
@@ -161,7 +160,7 @@ internal fun HexClipboardToolbar(state: HexEditorState) {
             }
             OutlinedButton(
                 onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    haptic.threshold()
                     val selection = state.copyRange ?: return@OutlinedButton
                     feedback = null
                     deleteRequest = DeleteRequest(selection)
@@ -177,7 +176,7 @@ internal fun HexClipboardToolbar(state: HexEditorState) {
             }
             FilledTonalButton(
                 onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    haptic.tick()
                     val selection = state.cursor ?: return@FilledTonalButton
                     val insertOffset = minOf(selection.range.last + 1, state.size)
                     working = true
@@ -301,7 +300,7 @@ private fun PastePreviewDialog(
     onDismiss: () -> Unit,
     onApply: (ByteArray) -> Unit
 ) {
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberEditorHaptics()
     var asText by remember(request) { mutableStateOf(false) }
     val content = remember(request, asText) { parseClipboard(request.text, asText) }
     val bytes = (content as? PasteData.Bytes)?.value
@@ -336,7 +335,7 @@ private fun PastePreviewDialog(
                     FilterChip(
                         selected = !asText,
                         onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptic.tick()
                             asText = false
                         },
                         enabled = !working,
@@ -345,7 +344,7 @@ private fun PastePreviewDialog(
                     FilterChip(
                         selected = asText,
                         onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptic.tick()
                             asText = true
                         },
                         enabled = !working,
@@ -391,7 +390,7 @@ private fun PastePreviewDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    haptic.tick()
                     bytes?.let(onApply)
                 },
                 enabled = bytes != null && error == null && !working
@@ -402,7 +401,7 @@ private fun PastePreviewDialog(
         dismissButton = {
             TextButton(
                 onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    haptic.tick()
                     onDismiss()
                 },
                 enabled = !working
@@ -419,7 +418,7 @@ private fun DeleteConfirmDialog(
     onDismiss: () -> Unit,
     onApply: () -> Unit
 ) {
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberEditorHaptics()
     val count = request.range.last - request.range.first + 1
     AlertDialog(
         onDismissRequest = { if (!working) onDismiss() },
@@ -439,7 +438,7 @@ private fun DeleteConfirmDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    haptic.threshold()
                     onApply()
                 },
                 enabled = !working,
@@ -454,7 +453,7 @@ private fun DeleteConfirmDialog(
         dismissButton = {
             TextButton(
                 onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    haptic.tick()
                     onDismiss()
                 },
                 enabled = !working

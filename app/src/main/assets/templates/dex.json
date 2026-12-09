@@ -1,0 +1,89 @@
+{
+  "name": "Dalvik DEX",
+  "extensions": ["dex"],
+  "signatures": [{"hex":"6465780A"}],
+  "definitions": {
+    "MapList": {
+      "name": "MapList",
+      "fields": [
+        {"kind":"scalar","name":"Size","type":"u32"},
+        {
+          "kind": "array",
+          "name": "Items",
+          "element": {
+            "name": "MapItem",
+            "fields": [
+              {"kind":"scalar","name":"Type","type":"u16"},
+              {"kind":"scalar","name":"Unused","type":"u16"},
+              {"kind":"scalar","name":"Size","type":"u32"},
+              {"kind":"scalar","name":"Offset","type":"u32"}
+            ]
+          },
+          "countExpr": "Size"
+        }
+      ]
+    }
+  },
+  "root": {
+    "name": "Dalvik DEX",
+    "fields": [
+      {"kind":"magic","name":"Magic","value":"6465780A"},
+      {"kind":"ascii","name":"Version","length":3},
+      {"kind":"magic","name":"VersionTerminator","value":"00"},
+      {"kind":"scalar","name":"Checksum","type":"u32"},
+      {"kind":"bytes","name":"Signature","length":20},
+      {
+        "kind": "struct",
+        "name": "Header",
+        "definition": {
+          "name": "Header",
+          "fields": [
+            {"kind":"scalar","name":"FileSize","type":"u32"},
+            {"kind":"scalar","name":"HeaderSize","type":"u32"},
+            {"kind":"scalar","name":"EndianTag","type":"u32"},
+            {"kind":"scalar","name":"LinkSize","type":"u32"},
+            {"kind":"scalar","name":"LinkOff","type":"u32"},
+            {"kind":"scalar","name":"MapOff","type":"u32"},
+            {"kind":"scalar","name":"StringIdsSize","type":"u32"},
+            {"kind":"scalar","name":"StringIdsOff","type":"u32"},
+            {"kind":"scalar","name":"TypeIdsSize","type":"u32"},
+            {"kind":"scalar","name":"TypeIdsOff","type":"u32"},
+            {"kind":"scalar","name":"ProtoIdsSize","type":"u32"},
+            {"kind":"scalar","name":"ProtoIdsOff","type":"u32"},
+            {"kind":"scalar","name":"FieldIdsSize","type":"u32"},
+            {"kind":"scalar","name":"FieldIdsOff","type":"u32"},
+            {"kind":"scalar","name":"MethodIdsSize","type":"u32"},
+            {"kind":"scalar","name":"MethodIdsOff","type":"u32"},
+            {"kind":"scalar","name":"ClassDefsSize","type":"u32"},
+            {"kind":"scalar","name":"ClassDefsOff","type":"u32"},
+            {"kind":"scalar","name":"DataSize","type":"u32"},
+            {"kind":"scalar","name":"DataOff","type":"u32"},
+            {"kind":"assert","name":"EndianTag","selector":"EndianTag == 0x12345678"},
+            {"kind":"struct","name":"MapList","ref":"MapList","if":"MapOff != 0","offsetExpr":"MapOff"},
+            {
+              "kind": "array",
+              "name": "ClassDefs",
+              "element": {
+                "name": "ClassDef",
+                "fields": [
+                  {"kind":"scalar","name":"ClassIdx","type":"u32"},
+                  {"kind":"scalar","name":"AccessFlags","type":"u32"},
+                  {"kind":"scalar","name":"SuperclassIdx","type":"u32"},
+                  {"kind":"scalar","name":"InterfacesOff","type":"u32"},
+                  {"kind":"scalar","name":"SourceFileIdx","type":"u32"},
+                  {"kind":"scalar","name":"AnnotationsOff","type":"u32"},
+                  {"kind":"scalar","name":"ClassDataOff","type":"u32"},
+                  {"kind":"scalar","name":"StaticValuesOff","type":"u32"}
+                ]
+              },
+              "if": "ClassDefsSize > 0",
+              "offsetExpr": "ClassDefsOff",
+              "countExpr": "ClassDefsSize"
+            }
+          ],
+          "endian": "little"
+        }
+      }
+    ]
+  }
+}

@@ -1,5 +1,6 @@
 package io.github.lqsymichaelluo.hexeditor
 
+import android.location.Address
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -44,10 +45,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -59,7 +58,15 @@ import androidx.compose.ui.unit.dp
 internal val HexBytes = Array(256) { value ->
     AnnotatedString("${HEX_DIGITS[value shr 4]}${HEX_DIGITS[value and 0x0F]}")
 }
-internal val ByteChars = Array(256) { if (it in 0x20..0x7E) it.toChar().toString() else "." }
+
+internal fun byteCharFor(value: Int): String {
+    val start = AppFlags.startShowByte.intValue
+    val stop = AppFlags.stopShowByte.intValue
+    return if (value in start..stop) value.toChar().toString() else "."
+}
+
+internal fun buildAsciiLabels(start: Int, stop: Int): Array<AnnotatedString> =
+    Array(256) { AnnotatedString(if (it in start..stop) it.toChar().toString() else ".") }
 
 internal fun hexDigits(value: Long): Int = maxOf(2, value.toString(16).length)
 
@@ -103,6 +110,13 @@ internal fun HexEditor(state: HexEditorState, modifier: Modifier = Modifier) {
                 ) {
                     HexGoToPanel(state)
                 }
+                AnimatedVisibility(
+                    visible = state.quickSelectBarShow,
+                    enter = fadeIn(),
+                    exit = fadeOut()
+                ) {
+                    HexQuickSelectPanel(state)
+                }
                 EditorPanel(
                     state = state,
                     compact = false,
@@ -124,6 +138,9 @@ internal fun HexEditor(state: HexEditorState, modifier: Modifier = Modifier) {
             }
             AnimatedVisibility(visible = state.goToBarShow, enter = fadeIn(), exit = fadeOut()) {
                 HexGoToPanel(state, Modifier.padding(horizontal = 8.dp))
+            }
+            AnimatedVisibility(visible = state.quickSelectBarShow, enter = fadeIn(), exit = fadeOut()) {
+                HexQuickSelectPanel(state, Modifier.padding(horizontal = 8.dp))
             }
             HexGrid(state, compact = true, modifier = Modifier.weight(1f))
             if (!keyboardVisible) {
@@ -184,7 +201,7 @@ private fun ByteDetails(
     val address = formatHexOffset(offset, hexDigits(maxOf(size, offset)))
     val hex = value?.let { HexBytes[it].text } ?: "··"
     val decimal = value?.toString() ?: "—"
-    val character = value?.let { ByteChars[it] } ?: "—"
+    val character = value?.let { byteCharFor(it) } ?: "—"
 
     if (compact) {
         Text(
@@ -219,7 +236,7 @@ private fun InfoRow(label: String, value: String) {
 
 @Composable
 private fun HexKeypad(enabled: Boolean, onDigit: (Int) -> Unit) {
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberEditorHaptics()
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         repeat(2) { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -231,7 +248,7 @@ private fun HexKeypad(enabled: Boolean, onDigit: (Int) -> Unit) {
 
                     FilledTonalButton(
                         onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptic.tick()
                             onDigit(digit)
                         },
                         enabled = enabled,
@@ -257,7 +274,7 @@ internal fun HexGoToPanel(
     state: HexEditorState,
     modifier: Modifier = Modifier
 ) {
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberEditorHaptics()
     val mode = state.goToMode
     val query = state.goToQuery
     val parsedAddress = remember(mode, query, state.size) {
@@ -276,7 +293,7 @@ internal fun HexGoToPanel(
 
     fun jump() {
         val address = parsedAddress ?: return
-        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        haptic.tick()
         focusManager.clearFocus()
         keyboard?.hide()
         state.jumpTo(address)
@@ -297,16 +314,16 @@ internal fun HexGoToPanel(
                 singleLine = true,
                 isError = invalid,
                 label = { Text(stringResource(R.string.goto_textfield_title)) },
-                placeholder = { Text(stringResource(R.string.goto_textfield_tint, mode.name)) },
+                placeholder = { Text(stringResource(R.string.goto_textfield_tint, stringResource(mode.labelRes))) },
                 trailingIcon = if (query.isNotEmpty()) {
                     {
                         IconButton(onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptic.tick()
                             state.updateGoToQuery("")
                             focusRequester.requestFocus()
                             keyboard?.show()
                         }) {
-                            Icon(painterResource(R.drawable.ic_close), contentDescription = "Clear")
+                            Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.search_clear))
                         }
                     }
                 } else null,
@@ -333,7 +350,7 @@ internal fun HexGoToPanel(
                     )
                 }
                 TextButton(onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    haptic.tick()
                     state.closeGoTo()
                 }) {
                     Text(stringResource(R.string.close))
@@ -372,7 +389,7 @@ private fun GoToModePicker(selectedMode: AddressMode, onSelect: (AddressMode) ->
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = selectedMode.name,
+                    text = stringResource(selectedMode.labelRes),
                     style = MaterialTheme.typography.labelLarge
                 )
                 Spacer(Modifier.width(4.dp))
@@ -389,7 +406,7 @@ private fun GoToModePicker(selectedMode: AddressMode, onSelect: (AddressMode) ->
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = mode.name,
+                    text = stringResource(mode.labelRes),
                     modifier = Modifier.weight(1f)
                 )
                 if (mode == selectedMode) {
@@ -403,3 +420,10 @@ private fun GoToModePicker(selectedMode: AddressMode, onSelect: (AddressMode) ->
         }
     )
 }
+
+private val AddressMode.labelRes: Int
+    get() = when (this) {
+        AddressMode.HEX -> R.string.search_hex_mode
+        AddressMode.OCT-> R.string.search_octal_mode
+        AddressMode.DEC -> R.string.search_decimal_mode
+    }

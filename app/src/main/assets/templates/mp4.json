@@ -1,0 +1,316 @@
+{
+  "name": "ISO BMFF (MP4 / MOV / HEIF)",
+  "extensions": [
+    "mp4",
+    "m4a",
+    "m4v",
+    "mov",
+    "heic",
+    "heif",
+    "avif",
+    "3gp"
+  ],
+  "signatures": [],
+  "endian": "big",
+  "definitions": {
+    "Box": {
+      "name": "Box",
+      "fields": [
+        {"kind":"scalar","name":"Size32","type":"u32","format":"decimal"},
+        {"kind":"scalar","name":"Type","type":"u32be","format":"fourcc"},
+        {"kind":"scalar","name":"Size64","type":"u64","if":"Size32 == 1"},
+        {
+          "kind": "switch",
+          "name": "Payload",
+          "selector": "Type",
+          "cases": {
+            "0x6d6f6f76": {
+              "name": "moov",
+              "fields": [
+                {"kind":"array","name":"Children","ref":"Box","untilEof":true}
+              ]
+            },
+            "0x7472616b": {
+              "name": "trak",
+              "fields": [
+                {"kind":"array","name":"Children","ref":"Box","untilEof":true}
+              ]
+            },
+            "0x6d646961": {
+              "name": "mdia",
+              "fields": [
+                {"kind":"array","name":"Children","ref":"Box","untilEof":true}
+              ]
+            },
+            "0x6d696e66": {
+              "name": "minf",
+              "fields": [
+                {"kind":"array","name":"Children","ref":"Box","untilEof":true}
+              ]
+            },
+            "0x7374626c": {
+              "name": "stbl",
+              "fields": [
+                {"kind":"array","name":"Children","ref":"Box","untilEof":true}
+              ]
+            },
+            "0x65647473": {
+              "name": "edts",
+              "fields": [
+                {"kind":"array","name":"Children","ref":"Box","untilEof":true}
+              ]
+            },
+            "0x64696e66": {
+              "name": "dinf",
+              "fields": [
+                {"kind":"array","name":"Children","ref":"Box","untilEof":true}
+              ]
+            },
+            "0x6d6f6f66": {
+              "name": "moof",
+              "fields": [
+                {"kind":"array","name":"Children","ref":"Box","untilEof":true}
+              ]
+            },
+            "0x74726166": {
+              "name": "traf",
+              "fields": [
+                {"kind":"array","name":"Children","ref":"Box","untilEof":true}
+              ]
+            },
+            "0x6d766578": {
+              "name": "mvex",
+              "fields": [
+                {"kind":"array","name":"Children","ref":"Box","untilEof":true}
+              ]
+            },
+            "0x75647461": {
+              "name": "udta",
+              "fields": [
+                {"kind":"array","name":"Children","ref":"Box","untilEof":true}
+              ]
+            },
+            "0x6d667261": {
+              "name": "mfra",
+              "fields": [
+                {"kind":"array","name":"Children","ref":"Box","untilEof":true}
+              ]
+            },
+            "0x66747970": {
+              "name": "FileTypeBox",
+              "fields": [
+                {"kind":"scalar","name":"MajorBrand","type":"u32be","format":"fourcc"},
+                {"kind":"scalar","name":"MinorVersion","type":"u32"},
+                {"kind":"array","name":"CompatibleBrands","type":"u32be","format":"fourcc","countExpr":"$remaining / 4"}
+              ]
+            }
+          },
+          "default": {
+            "name": "RawPayload",
+            "fields": [
+              {"kind":"bytes","name":"Payload","lengthExpr":"$remaining"}
+            ]
+          },
+          "if": "Size32 != 1 && Size32 != 0",
+          "lengthExpr": "Size32 - 8"
+        },
+        {
+          "kind": "switch",
+          "name": "ExtendedPayload",
+          "selector": "Type",
+          "cases": {
+            "0x6d6f6f76": {
+              "name": "moov",
+              "fields": [
+                {"kind":"array","name":"Children","ref":"Box","untilEof":true}
+              ]
+            },
+            "0x7472616b": {
+              "name": "trak",
+              "fields": [
+                {"kind":"array","name":"Children","ref":"Box","untilEof":true}
+              ]
+            },
+            "0x6d646961": {
+              "name": "mdia",
+              "fields": [
+                {"kind":"array","name":"Children","ref":"Box","untilEof":true}
+              ]
+            },
+            "0x6d696e66": {
+              "name": "minf",
+              "fields": [
+                {"kind":"array","name":"Children","ref":"Box","untilEof":true}
+              ]
+            },
+            "0x7374626c": {
+              "name": "stbl",
+              "fields": [
+                {"kind":"array","name":"Children","ref":"Box","untilEof":true}
+              ]
+            },
+            "0x65647473": {
+              "name": "edts",
+              "fields": [
+                {"kind":"array","name":"Children","ref":"Box","untilEof":true}
+              ]
+            },
+            "0x64696e66": {
+              "name": "dinf",
+              "fields": [
+                {"kind":"array","name":"Children","ref":"Box","untilEof":true}
+              ]
+            },
+            "0x6d6f6f66": {
+              "name": "moof",
+              "fields": [
+                {"kind":"array","name":"Children","ref":"Box","untilEof":true}
+              ]
+            },
+            "0x74726166": {
+              "name": "traf",
+              "fields": [
+                {"kind":"array","name":"Children","ref":"Box","untilEof":true}
+              ]
+            },
+            "0x6d766578": {
+              "name": "mvex",
+              "fields": [
+                {"kind":"array","name":"Children","ref":"Box","untilEof":true}
+              ]
+            },
+            "0x75647461": {
+              "name": "udta",
+              "fields": [
+                {"kind":"array","name":"Children","ref":"Box","untilEof":true}
+              ]
+            },
+            "0x6d667261": {
+              "name": "mfra",
+              "fields": [
+                {"kind":"array","name":"Children","ref":"Box","untilEof":true}
+              ]
+            },
+            "0x66747970": {
+              "name": "FileTypeBox",
+              "fields": [
+                {"kind":"scalar","name":"MajorBrand","type":"u32be","format":"fourcc"},
+                {"kind":"scalar","name":"MinorVersion","type":"u32"},
+                {"kind":"array","name":"CompatibleBrands","type":"u32be","format":"fourcc","countExpr":"$remaining / 4"}
+              ]
+            }
+          },
+          "default": {
+            "name": "RawPayload",
+            "fields": [
+              {"kind":"bytes","name":"Payload","lengthExpr":"$remaining"}
+            ]
+          },
+          "if": "Size32 == 1",
+          "lengthExpr": "Size64 - 16"
+        },
+        {
+          "kind": "switch",
+          "name": "PayloadToEnd",
+          "selector": "Type",
+          "cases": {
+            "0x6d6f6f76": {
+              "name": "moov",
+              "fields": [
+                {"kind":"array","name":"Children","ref":"Box","untilEof":true}
+              ]
+            },
+            "0x7472616b": {
+              "name": "trak",
+              "fields": [
+                {"kind":"array","name":"Children","ref":"Box","untilEof":true}
+              ]
+            },
+            "0x6d646961": {
+              "name": "mdia",
+              "fields": [
+                {"kind":"array","name":"Children","ref":"Box","untilEof":true}
+              ]
+            },
+            "0x6d696e66": {
+              "name": "minf",
+              "fields": [
+                {"kind":"array","name":"Children","ref":"Box","untilEof":true}
+              ]
+            },
+            "0x7374626c": {
+              "name": "stbl",
+              "fields": [
+                {"kind":"array","name":"Children","ref":"Box","untilEof":true}
+              ]
+            },
+            "0x65647473": {
+              "name": "edts",
+              "fields": [
+                {"kind":"array","name":"Children","ref":"Box","untilEof":true}
+              ]
+            },
+            "0x64696e66": {
+              "name": "dinf",
+              "fields": [
+                {"kind":"array","name":"Children","ref":"Box","untilEof":true}
+              ]
+            },
+            "0x6d6f6f66": {
+              "name": "moof",
+              "fields": [
+                {"kind":"array","name":"Children","ref":"Box","untilEof":true}
+              ]
+            },
+            "0x74726166": {
+              "name": "traf",
+              "fields": [
+                {"kind":"array","name":"Children","ref":"Box","untilEof":true}
+              ]
+            },
+            "0x6d766578": {
+              "name": "mvex",
+              "fields": [
+                {"kind":"array","name":"Children","ref":"Box","untilEof":true}
+              ]
+            },
+            "0x75647461": {
+              "name": "udta",
+              "fields": [
+                {"kind":"array","name":"Children","ref":"Box","untilEof":true}
+              ]
+            },
+            "0x6d667261": {
+              "name": "mfra",
+              "fields": [
+                {"kind":"array","name":"Children","ref":"Box","untilEof":true}
+              ]
+            },
+            "0x66747970": {
+              "name": "FileTypeBox",
+              "fields": [
+                {"kind":"scalar","name":"MajorBrand","type":"u32be","format":"fourcc"},
+                {"kind":"scalar","name":"MinorVersion","type":"u32"},
+                {"kind":"array","name":"CompatibleBrands","type":"u32be","format":"fourcc","countExpr":"$remaining / 4"}
+              ]
+            }
+          },
+          "default": {
+            "name": "RawPayload",
+            "fields": [
+              {"kind":"bytes","name":"Payload","lengthExpr":"$remaining"}
+            ]
+          },
+          "if": "Size32 == 0",
+          "lengthExpr": "$remaining"
+        }
+      ]
+    }
+  },
+  "root": {
+    "name": "ISO BMFF (MP4 / MOV / HEIF)",
+    "fields": [
+      {"kind":"array","name":"Boxes","ref":"Box","untilEof":true}
+    ]
+  }
+}

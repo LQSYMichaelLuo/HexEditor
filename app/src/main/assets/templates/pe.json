@@ -1,0 +1,109 @@
+{
+  "name": "PE / COFF",
+  "extensions": ["exe","dll","sys","ocx","efi"],
+  "signatures": [{"hex":"4D5A"}],
+  "definitions": {
+    "PE": {
+      "name": "PE",
+      "fields": [
+        {"kind":"magic","name":"Signature","value":"50450000"},
+        {"kind":"scalar","name":"Machine","type":"u16"},
+        {"kind":"scalar","name":"NumberOfSections","type":"u16"},
+        {"kind":"scalar","name":"TimeDateStamp","type":"u32"},
+        {"kind":"scalar","name":"PointerToSymbolTable","type":"u32"},
+        {"kind":"scalar","name":"NumberOfSymbols","type":"u32"},
+        {"kind":"scalar","name":"SizeOfOptionalHeader","type":"u16"},
+        {"kind":"scalar","name":"Characteristics","type":"u16"},
+        {
+          "kind": "struct",
+          "name": "OptionalHeader",
+          "definition": {
+            "name": "OptionalHeader",
+            "fields": [
+              {"kind":"scalar","name":"Magic","type":"u16"},
+              {"kind":"assert","name":"OptionalHeaderMagic","selector":"Magic == 0x10B || Magic == 0x20B"},
+              {"kind":"scalar","name":"MajorLinkerVersion","type":"u8"},
+              {"kind":"scalar","name":"MinorLinkerVersion","type":"u8"},
+              {"kind":"scalar","name":"SizeOfCode","type":"u32"},
+              {"kind":"scalar","name":"SizeOfInitializedData","type":"u32"},
+              {"kind":"scalar","name":"SizeOfUninitializedData","type":"u32"},
+              {"kind":"scalar","name":"AddressOfEntryPoint","type":"u32"},
+              {"kind":"scalar","name":"BaseOfCode","type":"u32"},
+              {"kind":"scalar","name":"BaseOfData","type":"u32","if":"Magic == 0x10B"},
+              {"kind":"scalar","name":"ImageBase","type":"u32","if":"Magic == 0x10B"},
+              {"kind":"scalar","name":"ImageBase","type":"u64","if":"Magic == 0x20B"},
+              {"kind":"scalar","name":"SectionAlignment","type":"u32"},
+              {"kind":"scalar","name":"FileAlignment","type":"u32"},
+              {"kind":"scalar","name":"MajorOperatingSystemVersion","type":"u16"},
+              {"kind":"scalar","name":"MinorOperatingSystemVersion","type":"u16"},
+              {"kind":"scalar","name":"MajorImageVersion","type":"u16"},
+              {"kind":"scalar","name":"MinorImageVersion","type":"u16"},
+              {"kind":"scalar","name":"MajorSubsystemVersion","type":"u16"},
+              {"kind":"scalar","name":"MinorSubsystemVersion","type":"u16"},
+              {"kind":"scalar","name":"Win32VersionValue","type":"u32"},
+              {"kind":"scalar","name":"SizeOfImage","type":"u32"},
+              {"kind":"scalar","name":"SizeOfHeaders","type":"u32"},
+              {"kind":"scalar","name":"Checksum","type":"u32"},
+              {"kind":"scalar","name":"Subsystem","type":"u16"},
+              {"kind":"scalar","name":"DllCharacteristics","type":"u16"},
+              {"kind":"scalar","name":"SizeOfStackReserve","type":"u32","if":"Magic == 0x10B"},
+              {"kind":"scalar","name":"SizeOfStackCommit","type":"u32","if":"Magic == 0x10B"},
+              {"kind":"scalar","name":"SizeOfHeapReserve","type":"u32","if":"Magic == 0x10B"},
+              {"kind":"scalar","name":"SizeOfHeapCommit","type":"u32","if":"Magic == 0x10B"},
+              {"kind":"scalar","name":"SizeOfStackReserve","type":"u64","if":"Magic == 0x20B"},
+              {"kind":"scalar","name":"SizeOfStackCommit","type":"u64","if":"Magic == 0x20B"},
+              {"kind":"scalar","name":"SizeOfHeapReserve","type":"u64","if":"Magic == 0x20B"},
+              {"kind":"scalar","name":"SizeOfHeapCommit","type":"u64","if":"Magic == 0x20B"},
+              {"kind":"scalar","name":"LoaderFlags","type":"u32"},
+              {"kind":"scalar","name":"NumberOfRvaAndSizes","type":"u32"},
+              {
+                "kind": "array",
+                "name": "DataDirectories",
+                "element": {
+                  "name": "DataDirectory",
+                  "fields": [
+                    {"kind":"scalar","name":"VirtualAddress","type":"u32"},
+                    {"kind":"scalar","name":"Size","type":"u32"}
+                  ]
+                },
+                "countExpr": "NumberOfRvaAndSizes"
+              }
+            ]
+          },
+          "if": "SizeOfOptionalHeader > 0",
+          "lengthExpr": "SizeOfOptionalHeader"
+        },
+        {
+          "kind": "array",
+          "name": "Sections",
+          "element": {
+            "name": "Section",
+            "fields": [
+              {"kind":"ascii","name":"Name","length":8},
+              {"kind":"scalar","name":"VirtualSize","type":"u32"},
+              {"kind":"scalar","name":"VirtualAddress","type":"u32"},
+              {"kind":"scalar","name":"SizeOfRawData","type":"u32"},
+              {"kind":"scalar","name":"PointerToRawData","type":"u32"},
+              {"kind":"scalar","name":"PointerToRelocations","type":"u32"},
+              {"kind":"scalar","name":"PointerToLinenumbers","type":"u32"},
+              {"kind":"scalar","name":"NumberOfRelocations","type":"u16"},
+              {"kind":"scalar","name":"NumberOfLinenumbers","type":"u16"},
+              {"kind":"scalar","name":"Characteristics","type":"u32"},
+              {"kind":"bytes","name":"SectionData","lengthExpr":"SizeOfRawData","if":"PointerToRawData != 0 && SizeOfRawData != 0","offsetExpr":"PointerToRawData"}
+            ]
+          },
+          "countExpr": "NumberOfSections"
+        }
+      ]
+    }
+  },
+  "root": {
+    "name": "PE / COFF",
+    "fields": [
+      {"kind":"magic","name":"e_magic","value":"4D5A"},
+      {"kind":"bytes","name":"DOSHeader","length":58},
+      {"kind":"scalar","name":"e_lfanew","type":"u32","format":"hex"},
+      {"kind":"struct","name":"PE","ref":"PE","offsetExpr":"e_lfanew"}
+    ]
+  }
+}

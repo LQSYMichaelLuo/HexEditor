@@ -61,7 +61,7 @@ internal class ByteDocument(private val source: ByteSource? = null) : Closeable 
 
         synchronized(lock) {
             if (edits.isEmpty()) return
-            for ((position, value) in edits.tailMap(start, true)) {
+            for ([position, value] in edits.tailMap(start, true)) {
                 val index = position - start
                 if (index >= values.size) break
                 values[index.toInt()] = value.toInt() and 0xFF
@@ -82,7 +82,7 @@ internal class ByteDocument(private val source: ByteSource? = null) : Closeable 
         val result = readOriginalBytes(start, count)
         synchronized(lock) {
             require(start + count <= length)
-            for ((position, value) in edits.subMap(start, true, start + count, false)) {
+            for ([position, value] in edits.subMap(start, true, start + count, false)) {
                 result[(position - start).toInt()] = value
             }
         }
@@ -126,9 +126,9 @@ internal class ByteDocument(private val source: ByteSource? = null) : Closeable 
             val editTail = edits.tailMap(end, true)
             if (editTail.isNotEmpty()) {
                 val moves = ArrayList<Pair<Long, Byte>>(editTail.size)
-                editTail.forEach { (pos, v) -> moves.add((pos - count) to v) }
+                editTail.forEach { [pos, v] -> moves.add((pos - count) to v) }
                 editTail.clear()
-                moves.forEach { (pos, v) -> edits[pos] = v }
+                moves.forEach { [pos, v] -> edits[pos] = v }
             }
 
             var merged = count
@@ -139,9 +139,9 @@ internal class ByteDocument(private val source: ByteSource? = null) : Closeable 
             val shiftTail = shifts.tailMap(end, true)
             if (shiftTail.isNotEmpty()) {
                 val moves = ArrayList<Pair<Long, Long>>(shiftTail.size)
-                shiftTail.forEach { (k, v) -> moves.add((k - count) to v) }
+                shiftTail.forEach { [k, v] -> moves.add((k - count) to v) }
                 shiftTail.clear()
-                moves.forEach { (k, v) -> shifts[k] = v }
+                moves.forEach { [k, v] -> shifts[k] = v }
             }
             shifts[start] = (shifts[start] ?: 0L) + merged
 
@@ -167,17 +167,17 @@ internal class ByteDocument(private val source: ByteSource? = null) : Closeable 
             val editTail = edits.tailMap(start, true)
             if (editTail.isNotEmpty()) {
                 val moves = ArrayList<Pair<Long, Byte>>(editTail.size)
-                editTail.forEach { (pos, v) -> moves.add((pos + insertSize) to v) }
+                editTail.forEach { [pos, v] -> moves.add((pos + insertSize) to v) }
                 editTail.clear()
-                moves.forEach { (pos, v) -> edits[pos] = v }
+                moves.forEach { [pos, v] -> edits[pos] = v }
             }
 
             val shiftTail = shifts.tailMap(start, true)
             if (shiftTail.isNotEmpty()) {
                 val moves = ArrayList<Pair<Long, Long>>(shiftTail.size)
-                shiftTail.forEach { (k, v) -> moves.add((k + insertSize) to v) }
+                shiftTail.forEach { [k, v] -> moves.add((k + insertSize) to v) }
                 shiftTail.clear()
-                moves.forEach { (k, v) -> shifts[k] = v }
+                moves.forEach { [k, v] -> shifts[k] = v }
             }
 
             val exactDelta1 = originalSize - start - startOffset + (shiftAtStart ?: 0L)
@@ -231,19 +231,21 @@ internal class ByteDocument(private val source: ByteSource? = null) : Closeable 
     }
 
     fun find(
-        pattern: ByteArray,
+        pattern: SearchPattern,
         previousOffset: Long?,
         direction: SearchDirection,
         checkActive: () -> Unit = {}
     ): ByteMatch? = withSource {
-        require(pattern.isNotEmpty())
+        require(pattern.size > 0)
         checkActive()
         val snapshot = snapshotEdits()
         val lastOffset = snapshot.size - pattern.size
         if (lastOffset < 0) return@withSource null
         val previous = previousOffset?.takeIf { it in 0L..lastOffset }
         val backwards = direction == SearchDirection.PREVIOUS
-        val matcher = BytePatternMatcher(if (backwards) pattern.reversedArray() else pattern)
+        val matcher = BytePatternMatcher(
+            if (backwards) pattern.reversed() else pattern
+        )
         val buffer = ByteArray(minOf(COPY_BUFFER_BYTES.toLong(), snapshot.size).toInt())
         source?.verifyLength()
 

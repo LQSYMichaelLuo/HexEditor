@@ -1,0 +1,68 @@
+{
+  "name": "RIFF (WAV / AVI / WebP)",
+  "extensions": ["wav","avi","webp","riff","ani"],
+  "signatures": [{"hex":"52494646"}],
+  "definitions": {
+    "Chunk": {
+      "name": "Chunk",
+      "fields": [
+        {"kind":"scalar","name":"ChunkId","type":"u32be","format":"fourcc"},
+        {"kind":"scalar","name":"ChunkSize","type":"u32"},
+        {
+          "kind": "switch",
+          "name": "ChunkData",
+          "selector": "ChunkId",
+          "cases": {
+            "0x666d7420": {
+              "name": "WAVEFORMATEX",
+              "fields": [
+                {"kind":"scalar","name":"FormatTag","type":"u16"},
+                {"kind":"scalar","name":"Channels","type":"u16"},
+                {"kind":"scalar","name":"SamplesPerSec","type":"u32"},
+                {"kind":"scalar","name":"AvgBytesPerSec","type":"u32"},
+                {"kind":"scalar","name":"BlockAlign","type":"u16"},
+                {"kind":"scalar","name":"BitsPerSample","type":"u16"},
+                {"kind":"scalar","name":"ExtraSize","type":"u16","if":"$remaining >= 2"},
+                {"kind":"bytes","name":"ExtraData","lengthExpr":"$remaining","if":"$remaining > 0"}
+              ]
+            },
+            "0x4c495354": {
+              "name": "LIST",
+              "fields": [
+                {"kind":"scalar","name":"ListType","type":"u32be","format":"fourcc"},
+                {"kind":"array","name":"ListChunks","ref":"Chunk","untilEof":true}
+              ]
+            },
+            "0x56503858": {
+              "name": "VP8X",
+              "fields": [
+                {"kind":"scalar","name":"Flags","type":"u8"},
+                {"kind":"bytes","name":"Reserved","length":3},
+                {"kind":"bytes","name":"CanvasWidthMinusOne","length":3},
+                {"kind":"bytes","name":"CanvasHeightMinusOne","length":3}
+              ]
+            }
+          },
+          "default": {
+            "name": "Payload",
+            "fields": [
+              {"kind":"bytes","name":"Data","lengthExpr":"$remaining"}
+            ]
+          },
+          "lengthExpr": "ChunkSize"
+        },
+        {"kind":"skip","name":"Padding","lengthExpr":"ChunkSize & 1","if":"ChunkSize & 1"}
+      ]
+    }
+  },
+  "root": {
+    "name": "RIFF (WAV / AVI / WebP)",
+    "fields": [
+      {"kind":"magic","name":"RIFF","value":"52494646"},
+      {"kind":"scalar","name":"RIFFSize","type":"u32"},
+      {"kind":"scalar","name":"FormType","type":"u32be","format":"fourcc"},
+      {"kind":"array","name":"Chunks","ref":"Chunk","untilEof":true,"lengthExpr":"RIFFSize - 4"},
+      {"kind":"bytes","name":"TrailingData","lengthExpr":"$remaining","if":"$remaining > 0"}
+    ]
+  }
+}

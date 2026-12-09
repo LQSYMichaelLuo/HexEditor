@@ -1,0 +1,142 @@
+{
+  "name": "JPEG",
+  "extensions": ["jpg","jpeg","jpe","jfif"],
+  "signatures": [{"hex":"FFD8FF"}],
+  "endian": "big",
+  "definitions": {
+    "Segment": {
+      "name": "Segment",
+      "fields": [
+        {
+          "kind": "scalar",
+          "name": "Marker",
+          "type": "u16",
+          "format": "hex",
+          "enum": {
+            "0xFFC0": "SOF0",
+            "0xFFC2": "SOF2",
+            "0xFFC4": "DHT",
+            "0xFFDB": "DQT",
+            "0xFFDA": "SOS",
+            "0xFFD9": "EOI",
+            "0xFFE0": "APP0",
+            "0xFFE1": "APP1"
+          }
+        },
+        {"kind":"assert","name":"Marker","selector":"(Marker & 0xFF00) == 0xFF00"},
+        {"kind":"scalar","name":"Length","type":"u16","if":"Marker != 0xFFD9"},
+        {
+          "kind": "switch",
+          "name": "Data",
+          "selector": "Marker",
+          "cases": {
+            "0xFFC0": {
+              "name": "SOF",
+              "fields": [
+                {"kind":"scalar","name":"Precision","type":"u8"},
+                {"kind":"scalar","name":"ImageHeight","type":"u16"},
+                {"kind":"scalar","name":"ImageWidth","type":"u16"},
+                {"kind":"scalar","name":"Components","type":"u8"},
+                {
+                  "kind": "array",
+                  "name": "ComponentTable",
+                  "element": {
+                    "name": "Component",
+                    "fields": [
+                      {"kind":"scalar","name":"Id","type":"u8"},
+                      {"kind":"scalar","name":"SamplingFactors","type":"u8"},
+                      {"kind":"scalar","name":"QuantizationTable","type":"u8"}
+                    ]
+                  },
+                  "countExpr": "Components"
+                }
+              ]
+            },
+            "0xFFC1": {
+              "name": "SOF",
+              "fields": [
+                {"kind":"scalar","name":"Precision","type":"u8"},
+                {"kind":"scalar","name":"ImageHeight","type":"u16"},
+                {"kind":"scalar","name":"ImageWidth","type":"u16"},
+                {"kind":"scalar","name":"Components","type":"u8"},
+                {
+                  "kind": "array",
+                  "name": "ComponentTable",
+                  "element": {
+                    "name": "Component",
+                    "fields": [
+                      {"kind":"scalar","name":"Id","type":"u8"},
+                      {"kind":"scalar","name":"SamplingFactors","type":"u8"},
+                      {"kind":"scalar","name":"QuantizationTable","type":"u8"}
+                    ]
+                  },
+                  "countExpr": "Components"
+                }
+              ]
+            },
+            "0xFFC2": {
+              "name": "SOF",
+              "fields": [
+                {"kind":"scalar","name":"Precision","type":"u8"},
+                {"kind":"scalar","name":"ImageHeight","type":"u16"},
+                {"kind":"scalar","name":"ImageWidth","type":"u16"},
+                {"kind":"scalar","name":"Components","type":"u8"},
+                {
+                  "kind": "array",
+                  "name": "ComponentTable",
+                  "element": {
+                    "name": "Component",
+                    "fields": [
+                      {"kind":"scalar","name":"Id","type":"u8"},
+                      {"kind":"scalar","name":"SamplingFactors","type":"u8"},
+                      {"kind":"scalar","name":"QuantizationTable","type":"u8"}
+                    ]
+                  },
+                  "countExpr": "Components"
+                }
+              ]
+            },
+            "0xFFC3": {
+              "name": "SOF",
+              "fields": [
+                {"kind":"scalar","name":"Precision","type":"u8"},
+                {"kind":"scalar","name":"ImageHeight","type":"u16"},
+                {"kind":"scalar","name":"ImageWidth","type":"u16"},
+                {"kind":"scalar","name":"Components","type":"u8"},
+                {
+                  "kind": "array",
+                  "name": "ComponentTable",
+                  "element": {
+                    "name": "Component",
+                    "fields": [
+                      {"kind":"scalar","name":"Id","type":"u8"},
+                      {"kind":"scalar","name":"SamplingFactors","type":"u8"},
+                      {"kind":"scalar","name":"QuantizationTable","type":"u8"}
+                    ]
+                  },
+                  "countExpr": "Components"
+                }
+              ]
+            }
+          },
+          "default": {
+            "name": "SegmentData",
+            "fields": [
+              {"kind":"bytes","name":"Payload","lengthExpr":"$remaining"}
+            ]
+          },
+          "if": "Marker != 0xFFD9",
+          "lengthExpr": "Length - 2"
+        }
+      ]
+    }
+  },
+  "root": {
+    "name": "JPEG",
+    "fields": [
+      {"kind":"magic","name":"SOI","value":"FFD8"},
+      {"kind":"array","name":"Segments","ref":"Segment","untilExpr":"Marker == 0xFFDA || Marker == 0xFFD9"},
+      {"kind":"bytes","name":"ScanData","lengthExpr":"$remaining","if":"$remaining > 0"}
+    ]
+  }
+}

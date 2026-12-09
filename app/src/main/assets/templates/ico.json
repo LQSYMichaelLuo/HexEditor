@@ -1,0 +1,32 @@
+{
+  "name": "ICO / CUR",
+  "extensions": ["ico","cur"],
+  "signatures": [{"hex":"00000100"},{"hex":"00000200"}],
+  "root": {
+    "name": "ICO / CUR",
+    "fields": [
+      {"kind":"scalar","name":"Reserved","type":"u16"},
+      {"kind":"scalar","name":"Type","type":"u16"},
+      {"kind":"scalar","name":"Count","type":"u16"},
+      {
+        "kind": "array",
+        "name": "DirectoryEntries",
+        "element": {
+          "name": "Entry",
+          "fields": [
+            {"kind":"scalar","name":"Width","type":"u8"},
+            {"kind":"scalar","name":"Height","type":"u8"},
+            {"kind":"scalar","name":"ColorCount","type":"u8"},
+            {"kind":"scalar","name":"Reserved","type":"u8"},
+            {"kind":"scalar","name":"PlanesOrHotspotX","type":"u16"},
+            {"kind":"scalar","name":"BitCountOrHotspotY","type":"u16"},
+            {"kind":"scalar","name":"BytesInResource","type":"u32"},
+            {"kind":"scalar","name":"ImageOffset","type":"u32"},
+            {"kind":"bytes","name":"Image","lengthExpr":"BytesInResource","offsetExpr":"ImageOffset"}
+          ]
+        },
+        "countExpr": "Count"
+      }
+    ]
+  }
+}

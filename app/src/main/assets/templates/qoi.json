@@ -1,0 +1,18 @@
+{
+  "name": "QOI",
+  "extensions": ["qoi"],
+  "signatures": [{"hex":"716F6966"}],
+  "endian": "big",
+  "root": {
+    "name": "QOI",
+    "fields": [
+      {"kind":"magic","name":"Magic","value":"716F6966"},
+      {"kind":"scalar","name":"Width","type":"u32"},
+      {"kind":"scalar","name":"Height","type":"u32"},
+      {"kind":"scalar","name":"Channels","type":"u8"},
+      {"kind":"scalar","name":"ColorSpace","type":"u8"},
+      {"kind":"bytes","name":"ImageChunks","lengthExpr":"$remaining - 8"},
+      {"kind":"magic","name":"EndMarker","value":"0000000000000001"}
+    ]
+  }
+}

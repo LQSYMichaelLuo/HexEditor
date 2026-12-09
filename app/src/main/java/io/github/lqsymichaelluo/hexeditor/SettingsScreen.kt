@@ -42,10 +42,14 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.RippleConfiguration
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.rememberRangeSliderState
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -65,21 +69,23 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.materialkolor.PaletteStyle
 import com.materialkolor.material3.dynamicColorScheme
 import io.github.lqsymichaelluo.hexeditor.Prefs.toStyleKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 @SuppressLint("LocalContextGetResourceValueCall", "UnusedContentLambdaTargetStateParameter")
 @Composable
 fun SettingsScreen(
     viewModel: MainViewModel,
     paddingValues: PaddingValues,
-    openAcknowledgementsScreen: () -> Unit
+    openAcknowledgementsScreen: () -> Unit,
+    openTemplateManagerScreen: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -150,6 +156,94 @@ fun SettingsScreen(
                                 cleanEnabled = false
                             },
                             longClickEqualToClick = true
+                        )
+                    },
+                    {
+                        MaterialListItem(
+                            title = stringResource(R.string.template_manager),
+                            subtitle = stringResource(R.string.template_manager_tip),
+                            onClick = openTemplateManagerScreen,
+                            longClickEqualToClick = true
+                        )
+                    }
+                )
+            )
+            MaterialSettingsGroupTitle(
+                title = stringResource(R.string.editor_config)
+            )
+            MaterialCard(
+                contents = listOf(
+                    {
+                        MaterialListItem(
+                            title = stringResource(R.string.font_size),
+                            subtitle = stringResource(R.string.font_size_tip),
+                            additionalContent = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    val sliderState = rememberSliderState(
+                                        value = AppFlags.fontSize.intValue.toFloat(),
+                                        trackRange = 8f..24f
+                                    )
+                                    Slider(
+                                        state = sliderState,
+                                        onValueChange = {
+                                            viewModel.toggleFontSize(it.roundToInt())
+                                            sliderState.value = it
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Spacer(
+                                        modifier = Modifier.width(8.dp)
+                                    )
+                                    Text(
+                                        AppFlags.fontSize.intValue.toString() + "sp",
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontSize = AppFlags.fontSize.intValue.sp
+                                        )
+                                    )
+                                }
+                            }
+                        )
+                    },
+                    {
+                        MaterialListItem(
+                            title = stringResource(R.string.character_display_range),
+                            subtitle = stringResource(R.string.character_display_range_tip),
+                            additionalContent = {
+                                val state = rememberRangeSliderState(
+                                    startValue = AppFlags.startShowByte.intValue.toFloat(),
+                                    endValue = AppFlags.stopShowByte.intValue.toFloat(),
+                                    trackRange = 0x00.toFloat()..0xFF.toFloat()
+                                )
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "0x${
+                                            (AppFlags.startShowByte.intValue and 0xFF).toString(
+                                                16
+                                            ).padStart(2, '0').uppercase()
+                                        }(${AppFlags.startShowByte.intValue.toChar()})"
+                                    )
+                                    RangeSlider(
+                                        state = state,
+                                        onValueChange = {
+                                            viewModel.toggleStartShowByte(it.start.roundToInt())
+                                            viewModel.toggleStopShowByte(it.endInclusive.roundToInt())
+                                            state.startValue = it.start
+                                            state.endValue = it.endInclusive
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Text(
+                                        text = "0x${
+                                            (AppFlags.stopShowByte.intValue and 0xFF).toString(
+                                                16
+                                            ).padStart(2, '0').uppercase()
+                                        }(${AppFlags.stopShowByte.intValue.toChar()})"
+                                    )
+                                }
+                            }
                         )
                     }
                 )
@@ -240,6 +334,21 @@ fun SettingsScreen(
                     },
                     {
                         MaterialListItem(
+                            title = stringResource(R.string.app_language),
+                            subtitle = stringResource(R.string.app_language_tip),
+                            trailingContent = {
+                                LanguagePicker(
+                                    selected = AppFlags.appLanguage.value,
+                                    onSelect = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                                        viewModel.toggleAppLanguage(it)
+                                    }
+                                )
+                            }
+                        )
+                    },
+                    {
+                        MaterialListItem(
                             title = stringResource(R.string.dynamic_color),
                             subtitle = stringResource(R.string.dynamic_color_tip),
                             trailingContent = {
@@ -271,7 +380,7 @@ fun SettingsScreen(
                                     additionalContent = {
                                         LazyRow(
                                             horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                            //verticalArrangement = Arrangement.spacedBy(4.dp)
+ 
                                         ) {
                                             val colors = listOf(
                                                 0xFF6750A4,
@@ -517,12 +626,12 @@ fun MaterialCard(
 @Composable
 fun getAppVersionName(): String {
     val context = LocalContext.current
+    val unknown = stringResource(R.string.unknown_value)
     return try {
         val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
-        packageInfo.versionName ?: "Unknown"
-    } catch (e: PackageManager.NameNotFoundException) {
-        e.printStackTrace()
-        "Unknown"
+        packageInfo.versionName ?: unknown
+    } catch (_: PackageManager.NameNotFoundException) {
+        unknown
     }
 }
 
@@ -572,6 +681,61 @@ private fun PaletteStylePicker(selectedStyle: PaletteStyle, onSelect: (PaletteSt
                     modifier = Modifier.weight(1f)
                 )
                 if (style == selectedStyle) {
+                    Spacer(Modifier.width(8.dp))
+                    Icon(
+                        painterResource(R.drawable.ic_check),
+                        contentDescription = null
+                    )
+                }
+            }
+        }
+    )
+}
+
+@Composable
+private fun LanguagePicker(selected: AppLanguage, onSelect: (AppLanguage) -> Unit) {
+    val systemLabel = stringResource(R.string.adaptive_mode)
+    fun labelOf(language: AppLanguage): String =
+        if (language == AppLanguage.System) systemLabel else language.nativeName
+
+    DragToOpenMenu(
+        items = AppLanguage.entries,
+        onItemSelected = { language -> onSelect(language) },
+        modifier = Modifier.clip(CircleShape),
+        triggerContent = {
+            Row(
+                modifier = Modifier
+                    .border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.outline,
+                        shape = RoundedCornerShape(20.dp)
+                    )
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = labelOf(selected),
+                    style = MaterialTheme.typography.labelLarge
+                )
+                Spacer(Modifier.width(4.dp))
+                Icon(
+                    painterResource(R.drawable.baseline_keyboard_arrow_down_24),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        },
+        itemContent = { language, _ ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = labelOf(language),
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.weight(1f)
+                )
+                if (language == selected) {
                     Spacer(Modifier.width(8.dp))
                     Icon(
                         painterResource(R.drawable.ic_check),

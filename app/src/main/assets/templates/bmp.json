@@ -1,0 +1,50 @@
+{
+  "name": "BMP",
+  "extensions": ["bmp","dib"],
+  "signatures": [{"hex":"424D"}],
+  "root": {
+    "name": "BMP",
+    "fields": [
+      {"kind":"magic","name":"bfType","value":"424D"},
+      {"kind":"scalar","name":"bfSize","type":"u32"},
+      {"kind":"scalar","name":"bfReserved1","type":"u16"},
+      {"kind":"scalar","name":"bfReserved2","type":"u16"},
+      {"kind":"scalar","name":"bfOffBits","type":"u32"},
+      {"kind":"scalar","name":"biSize","type":"u32"},
+      {
+        "kind": "switch",
+        "name": "DIBHeader",
+        "selector": "biSize",
+        "cases": {
+          "12": {
+            "name": "BITMAPCOREHEADER",
+            "fields": [
+              {"kind":"scalar","name":"bcWidth","type":"u16"},
+              {"kind":"scalar","name":"bcHeight","type":"u16"},
+              {"kind":"scalar","name":"bcPlanes","type":"u16"},
+              {"kind":"scalar","name":"bcBitCount","type":"u16"}
+            ]
+          }
+        },
+        "default": {
+          "name": "BITMAPINFOHEADER",
+          "fields": [
+            {"kind":"scalar","name":"biWidth","type":"i32"},
+            {"kind":"scalar","name":"biHeight","type":"i32"},
+            {"kind":"scalar","name":"biPlanes","type":"u16"},
+            {"kind":"scalar","name":"biBitCount","type":"u16"},
+            {"kind":"scalar","name":"biCompression","type":"u32"},
+            {"kind":"scalar","name":"biSizeImage","type":"u32"},
+            {"kind":"scalar","name":"biXPelsPerMeter","type":"i32"},
+            {"kind":"scalar","name":"biYPelsPerMeter","type":"i32"},
+            {"kind":"scalar","name":"biClrUsed","type":"u32"},
+            {"kind":"scalar","name":"biClrImportant","type":"u32"}
+          ]
+        },
+        "lengthExpr": "biSize - 4"
+      },
+      {"kind":"bytes","name":"PaletteOrMasks","lengthExpr":"bfOffBits - $offset","if":"bfOffBits > $offset"},
+      {"kind":"bytes","name":"PixelArray","lengthExpr":"$remaining","offsetExpr":"bfOffBits"}
+    ]
+  }
+}

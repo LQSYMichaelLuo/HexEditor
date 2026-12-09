@@ -1,0 +1,37 @@
+{
+  "name": "Ogg",
+  "extensions": ["ogg","opus","oga","ogv","spx"],
+  "signatures": [{"hex":"4F676753"}],
+  "definitions": {
+    "Page": {
+      "name": "Page",
+      "fields": [
+        {"kind":"magic","name":"CapturePattern","value":"4F676753"},
+        {"kind":"scalar","name":"Version","type":"u8"},
+        {
+          "kind": "scalar",
+          "name": "HeaderType",
+          "type": "u8",
+          "bits": [
+            {"name":"Continuation","start":0},
+            {"name":"BOS","start":1},
+            {"name":"EOS","start":2}
+          ]
+        },
+        {"kind":"scalar","name":"GranulePosition","type":"u64"},
+        {"kind":"scalar","name":"BitstreamSerialNumber","type":"u32"},
+        {"kind":"scalar","name":"PageSequenceNumber","type":"u32"},
+        {"kind":"scalar","name":"Checksum","type":"u32"},
+        {"kind":"scalar","name":"PageSegments","type":"u8"},
+        {"kind":"array","name":"LacingValues","type":"u8","countExpr":"PageSegments"},
+        {"kind":"bytes","name":"PageBody","lengthExpr":"LacingValues.sum"}
+      ]
+    }
+  },
+  "root": {
+    "name": "Ogg",
+    "fields": [
+      {"kind":"array","name":"Pages","ref":"Page","untilEof":true}
+    ]
+  }
+}

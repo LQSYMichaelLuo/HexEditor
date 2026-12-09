@@ -1,0 +1,18 @@
+{
+  "name": "PDF (Header / Trailer)",
+  "extensions": ["pdf"],
+  "signatures": [{"hex":"255044462D"}],
+  "root": {
+    "name": "PDF (Header / Trailer)",
+    "fields": [
+      {"kind":"magic","name":"Magic","value":"255044462D"},
+      {"kind":"ascii","name":"Version","length":3},
+      {"kind":"find","name":"EOFOffset","value":"2525454F46","offsetExpr":"$size","length":1024,"reverse":true},
+      {"kind":"assert","name":"EOF","selector":"EOFOffset >= 0"},
+      {"kind":"find","name":"StartXRefOffset","value":"737461727478726566","offsetExpr":"EOFOffset","length":128,"reverse":true},
+      {"kind":"assert","name":"StartXRef","selector":"StartXRefOffset >= 0"},
+      {"kind":"ascii","name":"StartXRef","lengthExpr":"EOFOffset - StartXRefOffset","offsetExpr":"StartXRefOffset"},
+      {"kind":"bytes","name":"Body","lengthExpr":"StartXRefOffset - $offset"}
+    ]
+  }
+}

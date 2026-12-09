@@ -90,3 +90,4 @@ internal class HexScrollRange(totalRows: Long, viewportHeight: Int, private val 
         }
     }
 }
+

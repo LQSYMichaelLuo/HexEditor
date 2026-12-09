@@ -1,0 +1,168 @@
+{
+  "name": "ELF",
+  "extensions": ["elf","so","o","axf"],
+  "signatures": [{"hex":"7F454C46"}],
+  "definitions": {
+    "Program32": {
+      "name": "Program32",
+      "fields": [
+        {"kind":"scalar","name":"p_type","type":"u32"},
+        {"kind":"scalar","name":"p_offset","type":"u32"},
+        {"kind":"scalar","name":"p_vaddr","type":"u32"},
+        {"kind":"scalar","name":"p_paddr","type":"u32"},
+        {"kind":"scalar","name":"p_filesz","type":"u32"},
+        {"kind":"scalar","name":"p_memsz","type":"u32"},
+        {"kind":"scalar","name":"p_flags","type":"u32"},
+        {"kind":"scalar","name":"p_align","type":"u32"}
+      ]
+    },
+    "Program64": {
+      "name": "Program64",
+      "fields": [
+        {"kind":"scalar","name":"p_type","type":"u32"},
+        {"kind":"scalar","name":"p_flags","type":"u32"},
+        {"kind":"scalar","name":"p_offset","type":"u64"},
+        {"kind":"scalar","name":"p_vaddr","type":"u64"},
+        {"kind":"scalar","name":"p_paddr","type":"u64"},
+        {"kind":"scalar","name":"p_filesz","type":"u64"},
+        {"kind":"scalar","name":"p_memsz","type":"u64"},
+        {"kind":"scalar","name":"p_align","type":"u64"}
+      ]
+    },
+    "Section32": {
+      "name": "Section32",
+      "fields": [
+        {"kind":"scalar","name":"sh_name","type":"u32"},
+        {"kind":"scalar","name":"sh_type","type":"u32"},
+        {"kind":"scalar","name":"sh_flags","type":"u32"},
+        {"kind":"scalar","name":"sh_addr","type":"u32"},
+        {"kind":"scalar","name":"sh_offset","type":"u32"},
+        {"kind":"scalar","name":"sh_size","type":"u32"},
+        {"kind":"scalar","name":"sh_link","type":"u32"},
+        {"kind":"scalar","name":"sh_info","type":"u32"},
+        {"kind":"scalar","name":"sh_addralign","type":"u32"},
+        {"kind":"scalar","name":"sh_entsize","type":"u32"}
+      ]
+    },
+    "Section64": {
+      "name": "Section64",
+      "fields": [
+        {"kind":"scalar","name":"sh_name","type":"u32"},
+        {"kind":"scalar","name":"sh_type","type":"u32"},
+        {"kind":"scalar","name":"sh_flags","type":"u64"},
+        {"kind":"scalar","name":"sh_addr","type":"u64"},
+        {"kind":"scalar","name":"sh_offset","type":"u64"},
+        {"kind":"scalar","name":"sh_size","type":"u64"},
+        {"kind":"scalar","name":"sh_link","type":"u32"},
+        {"kind":"scalar","name":"sh_info","type":"u32"},
+        {"kind":"scalar","name":"sh_addralign","type":"u64"},
+        {"kind":"scalar","name":"sh_entsize","type":"u64"}
+      ]
+    }
+  },
+  "root": {
+    "name": "ELF",
+    "fields": [
+      {"kind":"magic","name":"EI_MAG","value":"7F454C46"},
+      {
+        "kind": "scalar",
+        "name": "EI_CLASS",
+        "type": "u8",
+        "enum": {"1":"ELF32","2":"ELF64"}
+      },
+      {
+        "kind": "scalar",
+        "name": "EI_DATA",
+        "type": "u8",
+        "enum": {"1":"ELFDATA2LSB","2":"ELFDATA2MSB"}
+      },
+      {"kind":"scalar","name":"EI_VERSION","type":"u8"},
+      {"kind":"scalar","name":"EI_OSABI","type":"u8"},
+      {"kind":"scalar","name":"EI_ABIVERSION","type":"u8"},
+      {"kind":"bytes","name":"EI_PAD","length":7},
+      {"kind":"assert","name":"EI_DATA","selector":"EI_DATA == 1 || EI_DATA == 2"},
+      {"kind":"assert","name":"EI_CLASS","selector":"EI_CLASS == 1 || EI_CLASS == 2"},
+      {
+        "kind": "switch",
+        "name": "ELFHeader",
+        "selector": "EI_CLASS",
+        "cases": {
+          "1": {
+            "name": "ELF32",
+            "fields": [
+              {"kind":"scalar","name":"e_type","type":"u16"},
+              {"kind":"scalar","name":"e_machine","type":"u16"},
+              {"kind":"scalar","name":"e_version","type":"u32"},
+              {"kind":"scalar","name":"e_entry","type":"u32"},
+              {"kind":"scalar","name":"e_phoff","type":"u32"},
+              {"kind":"scalar","name":"e_shoff","type":"u32"},
+              {"kind":"scalar","name":"e_flags","type":"u32"},
+              {"kind":"scalar","name":"e_ehsize","type":"u16"},
+              {"kind":"scalar","name":"e_phentsize","type":"u16"},
+              {"kind":"scalar","name":"e_phnum","type":"u16"},
+              {"kind":"scalar","name":"e_shentsize","type":"u16"},
+              {"kind":"scalar","name":"e_shnum","type":"u16"},
+              {"kind":"scalar","name":"e_shstrndx","type":"u16"},
+              {
+                "kind": "array",
+                "name": "ProgramHeaders",
+                "ref": "Program32",
+                "if": "e_phoff != 0 && e_phnum != 0 && e_phnum != 0xFFFF",
+                "offsetExpr": "e_phoff",
+                "countExpr": "e_phnum",
+                "strideExpr": "e_phentsize"
+              },
+              {
+                "kind": "array",
+                "name": "SectionHeaders",
+                "ref": "Section32",
+                "if": "e_shoff != 0 && e_shnum != 0",
+                "offsetExpr": "e_shoff",
+                "countExpr": "e_shnum",
+                "strideExpr": "e_shentsize"
+              }
+            ],
+            "endianExpr": "EI_DATA == 1"
+          },
+          "2": {
+            "name": "ELF64",
+            "fields": [
+              {"kind":"scalar","name":"e_type","type":"u16"},
+              {"kind":"scalar","name":"e_machine","type":"u16"},
+              {"kind":"scalar","name":"e_version","type":"u32"},
+              {"kind":"scalar","name":"e_entry","type":"u64"},
+              {"kind":"scalar","name":"e_phoff","type":"u64"},
+              {"kind":"scalar","name":"e_shoff","type":"u64"},
+              {"kind":"scalar","name":"e_flags","type":"u32"},
+              {"kind":"scalar","name":"e_ehsize","type":"u16"},
+              {"kind":"scalar","name":"e_phentsize","type":"u16"},
+              {"kind":"scalar","name":"e_phnum","type":"u16"},
+              {"kind":"scalar","name":"e_shentsize","type":"u16"},
+              {"kind":"scalar","name":"e_shnum","type":"u16"},
+              {"kind":"scalar","name":"e_shstrndx","type":"u16"},
+              {
+                "kind": "array",
+                "name": "ProgramHeaders",
+                "ref": "Program64",
+                "if": "e_phoff != 0 && e_phnum != 0 && e_phnum != 0xFFFF",
+                "offsetExpr": "e_phoff",
+                "countExpr": "e_phnum",
+                "strideExpr": "e_phentsize"
+              },
+              {
+                "kind": "array",
+                "name": "SectionHeaders",
+                "ref": "Section64",
+                "if": "e_shoff != 0 && e_shnum != 0",
+                "offsetExpr": "e_shoff",
+                "countExpr": "e_shnum",
+                "strideExpr": "e_shentsize"
+              }
+            ],
+            "endianExpr": "EI_DATA == 1"
+          }
+        }
+      }
+    ]
+  }
+}

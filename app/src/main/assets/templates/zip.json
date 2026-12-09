@@ -1,0 +1,203 @@
+{
+  "name": "ZIP / APK / JAR / OOXML",
+  "extensions": ["zip","apk","aab","jar","aar","docx","xlsx","pptx","epub","odt","ods","odp","cbz"],
+  "signatures": [
+    {
+      "hex": "504B0304"
+    },
+    {
+      "hex": "504B0506"
+    },
+    {
+      "hex": "504B0606"
+    }
+  ],
+  "definitions": {
+    "EOCD": {
+      "name": "EOCD",
+      "fields": [
+        { "kind": "magic", "name": "Signature", "value": "504B0506" },
+        { "kind": "scalar", "name": "DiskNumber", "type": "u16" },
+        { "kind": "scalar", "name": "CentralDirectoryDisk", "type": "u16" },
+        { "kind": "scalar", "name": "EntriesOnDisk", "type": "u16" },
+        { "kind": "scalar", "name": "TotalEntries", "type": "u16" },
+        { "kind": "scalar", "name": "CentralDirectorySize", "type": "u32" },
+        { "kind": "scalar", "name": "CentralDirectoryOffset", "type": "u32" },
+        { "kind": "scalar", "name": "CommentLength", "type": "u16" },
+        { "kind": "string", "name": "Comment", "lengthExpr": "CommentLength" }
+      ]
+    },
+    "Zip64Locator": {
+      "name": "Zip64Locator",
+      "fields": [
+        { "kind": "magic", "name": "Signature", "value": "504B0607" },
+        { "kind": "scalar", "name": "EndRecordDisk", "type": "u32" },
+        { "kind": "scalar", "name": "EndRecordOffset", "type": "u64", "format": "hex" },
+        { "kind": "scalar", "name": "TotalDisks", "type": "u32" }
+      ]
+    },
+    "Zip64EOCD": {
+      "name": "Zip64EOCD",
+      "fields": [
+        { "kind": "magic", "name": "Signature", "value": "504B0606" },
+        { "kind": "scalar", "name": "RecordSize", "type": "u64" },
+        { "kind": "assert", "name": "Zip64RecordSize", "selector": "RecordSize >= 44 && RecordSize == $end - $start - 12" },
+        { "kind": "scalar", "name": "VersionMadeBy", "type": "u16" },
+        { "kind": "scalar", "name": "VersionNeeded", "type": "u16" },
+        { "kind": "scalar", "name": "DiskNumber", "type": "u32" },
+        { "kind": "scalar", "name": "CentralDirectoryDisk", "type": "u32" },
+        { "kind": "scalar", "name": "EntriesOnDisk", "type": "u64" },
+        { "kind": "scalar", "name": "TotalEntries", "type": "u64" },
+        { "kind": "scalar", "name": "CentralDirectorySize", "type": "u64" },
+        { "kind": "scalar", "name": "CentralDirectoryOffset", "type": "u64", "format": "hex" },
+        { "kind": "bytes", "name": "ExtensibleData", "lengthExpr": "$remaining", "if": "$remaining > 0" }
+      ]
+    },
+    "DirectoryEntry": {
+      "name": "DirectoryEntry",
+      "fields": [
+        { "kind": "magic", "name": "Signature", "value": "504B0102" },
+        { "kind": "scalar", "name": "VersionMadeBy", "type": "u16" },
+        { "kind": "scalar", "name": "VersionNeeded", "type": "u16" },
+        { "kind": "scalar", "name": "Flags", "type": "u16" },
+        { "kind": "scalar", "name": "Method", "type": "u16" },
+        { "kind": "scalar", "name": "DosTime", "type": "u16" },
+        { "kind": "scalar", "name": "DosDate", "type": "u16" },
+        { "kind": "scalar", "name": "CRC32", "type": "u32" },
+        { "kind": "scalar", "name": "CompressedSize", "type": "u32" },
+        { "kind": "scalar", "name": "UncompressedSize", "type": "u32" },
+        { "kind": "scalar", "name": "NameLength", "type": "u16" },
+        { "kind": "scalar", "name": "ExtraLength", "type": "u16" },
+        { "kind": "scalar", "name": "CommentLength", "type": "u16" },
+        { "kind": "scalar", "name": "DiskStart", "type": "u16" },
+        { "kind": "scalar", "name": "InternalAttributes", "type": "u16" },
+        { "kind": "scalar", "name": "ExternalAttributes", "type": "u32" },
+        { "kind": "scalar", "name": "LocalHeaderOffset", "type": "u32" },
+        { "kind": "string", "name": "FileName", "lengthExpr": "NameLength" },
+        {
+          "kind": "bytes",
+          "name": "ExtraField",
+          "lengthExpr": "ExtraLength",
+          "if": "!(UncompressedSize == 0xFFFFFFFF || CompressedSize == 0xFFFFFFFF || LocalHeaderOffset == 0xFFFFFFFF || DiskStart == 0xFFFF)"
+        },
+        {
+          "kind": "array",
+          "name": "ExtraFields",
+          "ref": "CentralExtra",
+          "lengthExpr": "ExtraLength",
+          "untilEof": true,
+          "matchExpr": "HeaderId == 1",
+          "if": "UncompressedSize == 0xFFFFFFFF || CompressedSize == 0xFFFFFFFF || LocalHeaderOffset == 0xFFFFFFFF || DiskStart == 0xFFFF"
+        },
+        { "kind": "string", "name": "Comment", "lengthExpr": "CommentLength" },
+        {
+          "kind": "struct",
+          "name": "LocalFile",
+          "ref": "LocalFile",
+          "offsetExpr": "LocalHeaderOffset == 0xFFFFFFFF ? ExtraFields.match.Data.LocalHeaderOffset64 : LocalHeaderOffset",
+          "if": "DiskStart == 0 || (DiskStart == 0xFFFF && ExtraFields.match.Data.DiskStart64 == 0)"
+        }
+      ]
+    },
+    "CentralExtra": {
+      "name": "CentralExtra",
+      "fields": [
+        { "kind": "scalar", "name": "HeaderId", "type": "u16" },
+        { "kind": "scalar", "name": "DataSize", "type": "u16" },
+        {
+          "kind": "switch",
+          "name": "Data",
+          "selector": "HeaderId",
+          "lengthExpr": "DataSize",
+          "cases": {
+            "1": {
+              "name": "Zip64Extra",
+              "fields": [
+                { "kind": "scalar", "name": "UncompressedSize64", "type": "u64", "if": "UncompressedSize == 0xFFFFFFFF" },
+                { "kind": "scalar", "name": "CompressedSize64", "type": "u64", "if": "CompressedSize == 0xFFFFFFFF" },
+                { "kind": "scalar", "name": "LocalHeaderOffset64", "type": "u64", "format": "hex", "if": "LocalHeaderOffset == 0xFFFFFFFF" },
+                { "kind": "scalar", "name": "DiskStart64", "type": "u32", "if": "DiskStart == 0xFFFF" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "LocalFile": {
+      "name": "LocalFile",
+      "fields": [
+        { "kind": "magic", "name": "Signature", "value": "504B0304" },
+        { "kind": "scalar", "name": "VersionNeeded", "type": "u16" },
+        { "kind": "scalar", "name": "Flags", "type": "u16" },
+        { "kind": "scalar", "name": "Method", "type": "u16" },
+        { "kind": "scalar", "name": "DosTime", "type": "u16" },
+        { "kind": "scalar", "name": "DosDate", "type": "u16" },
+        { "kind": "scalar", "name": "CRC32", "type": "u32" },
+        { "kind": "scalar", "name": "HeaderCompressedSize", "type": "u32" },
+        { "kind": "scalar", "name": "UncompressedSize", "type": "u32" },
+        { "kind": "scalar", "name": "NameLength", "type": "u16" },
+        { "kind": "scalar", "name": "ExtraLength", "type": "u16" },
+        { "kind": "string", "name": "FileName", "lengthExpr": "NameLength" },
+        { "kind": "bytes", "name": "ExtraField", "lengthExpr": "ExtraLength" },
+        { "kind": "bytes", "name": "CompressedData", "lengthExpr": "CompressedSize == 0xFFFFFFFF ? ExtraFields.match.Data.CompressedSize64 : CompressedSize" }
+      ]
+    }
+  },
+  "root": {
+    "name": "ZIP / APK / JAR / OOXML",
+    "fields": [
+      { "kind": "find", "name": "EndRecordOffset", "value": "504B0506", "offsetExpr": "$size", "length": 65557, "reverse": true },
+      { "kind": "assert", "name": "EOCD", "selector": "EndRecordOffset >= 0" },
+      { "kind": "struct", "name": "EndOfCentralDirectory", "ref": "EOCD", "offsetExpr": "EndRecordOffset" },
+      { "kind": "assert", "name": "EOCDSize", "selector": "EndRecordOffset + 22 + EndOfCentralDirectory.CommentLength == $size" },
+      { "kind": "find", "name": "Zip64LocatorOffset", "value": "504B0607", "offsetExpr": "EndRecordOffset >= 20 ? EndRecordOffset - 20 : 0", "lengthExpr": "EndRecordOffset >= 20 ? 4 : 0" },
+      { "kind": "struct", "name": "Zip64Locator", "ref": "Zip64Locator", "offsetExpr": "Zip64LocatorOffset", "if": "Zip64LocatorOffset >= 0" },
+      {
+        "kind": "assert",
+        "name": "Zip64Locator",
+        "selector": "Zip64Locator.EndRecordDisk == 0 && Zip64Locator.TotalDisks == 1 && Zip64Locator.EndRecordOffset <= Zip64LocatorOffset - 56",
+        "if": "Zip64LocatorOffset >= 0"
+      },
+      {
+        "kind": "struct",
+        "name": "Zip64EndOfCentralDirectory",
+        "ref": "Zip64EOCD",
+        "offsetExpr": "Zip64Locator.EndRecordOffset",
+        "if": "Zip64LocatorOffset >= 0",
+        "lengthExpr": "Zip64LocatorOffset - Zip64Locator.EndRecordOffset"
+      },
+      {
+        "kind": "assert",
+        "name": "SingleDisk",
+        "selector": "Zip64EndOfCentralDirectory.DiskNumber == 0 && Zip64EndOfCentralDirectory.CentralDirectoryDisk == 0 && Zip64EndOfCentralDirectory.EntriesOnDisk == Zip64EndOfCentralDirectory.TotalEntries",
+        "if": "Zip64LocatorOffset >= 0"
+      },
+      {
+        "kind": "assert",
+        "name": "SingleDisk",
+        "selector": "EndOfCentralDirectory.DiskNumber == 0 && EndOfCentralDirectory.CentralDirectoryDisk == 0 && EndOfCentralDirectory.EntriesOnDisk == EndOfCentralDirectory.TotalEntries",
+        "if": "Zip64LocatorOffset < 0"
+      },
+      {
+        "kind": "assert",
+        "name": "CentralDirectoryBounds",
+        "selector": "Zip64EndOfCentralDirectory.CentralDirectoryOffset <= Zip64Locator.EndRecordOffset && Zip64EndOfCentralDirectory.CentralDirectorySize <= Zip64Locator.EndRecordOffset - Zip64EndOfCentralDirectory.CentralDirectoryOffset",
+        "if": "Zip64LocatorOffset >= 0"
+      },
+      {
+        "kind": "assert",
+        "name": "CentralDirectoryBounds",
+        "selector": "EndOfCentralDirectory.CentralDirectoryOffset <= EndRecordOffset && EndOfCentralDirectory.CentralDirectorySize <= EndRecordOffset - EndOfCentralDirectory.CentralDirectoryOffset",
+        "if": "Zip64LocatorOffset < 0"
+      },
+      {
+        "kind": "array",
+        "name": "CentralDirectory",
+        "ref": "DirectoryEntry",
+        "countExpr": "Zip64LocatorOffset >= 0 ? Zip64EndOfCentralDirectory.TotalEntries : EndOfCentralDirectory.TotalEntries",
+        "offsetExpr": "Zip64LocatorOffset >= 0 ? Zip64EndOfCentralDirectory.CentralDirectoryOffset : EndOfCentralDirectory.CentralDirectoryOffset",
+        "lengthExpr": "Zip64LocatorOffset >= 0 ? Zip64EndOfCentralDirectory.CentralDirectorySize : EndOfCentralDirectory.CentralDirectorySize"
+      }
+    ]
+  }
+}

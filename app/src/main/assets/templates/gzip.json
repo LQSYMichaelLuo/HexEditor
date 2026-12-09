@@ -1,0 +1,34 @@
+{
+  "name": "GZIP",
+  "extensions": ["gz","tgz","svgz"],
+  "signatures": [{"hex":"1F8B08"}],
+  "root": {
+    "name": "GZIP",
+    "fields": [
+      {"kind":"magic","name":"Signature","value":"1F8B"},
+      {"kind":"scalar","name":"CompressionMethod","type":"u8"},
+      {
+        "kind": "scalar",
+        "name": "Flags",
+        "type": "u8",
+        "bits": [
+          {"name":"FHCRC","start":1},
+          {"name":"FEXTRA","start":2},
+          {"name":"FNAME","start":3},
+          {"name":"FCOMMENT","start":4}
+        ]
+      },
+      {"kind":"scalar","name":"MTIME","type":"u32"},
+      {"kind":"scalar","name":"XFL","type":"u8"},
+      {"kind":"scalar","name":"OS","type":"u8"},
+      {"kind":"scalar","name":"ExtraLength","type":"u16","if":"Flags.FEXTRA"},
+      {"kind":"bytes","name":"Extra","lengthExpr":"ExtraLength","if":"Flags.FEXTRA"},
+      {"kind":"cstring","name":"OriginalName","if":"Flags.FNAME","encoding":"ISO-8859-1"},
+      {"kind":"cstring","name":"Comment","if":"Flags.FCOMMENT","encoding":"ISO-8859-1"},
+      {"kind":"scalar","name":"HeaderCRC16","type":"u16","if":"Flags.FHCRC"},
+      {"kind":"bytes","name":"CompressedData","lengthExpr":"$remaining - 8"},
+      {"kind":"scalar","name":"CRC32","type":"u32"},
+      {"kind":"scalar","name":"ISIZE","type":"u32"}
+    ]
+  }
+}

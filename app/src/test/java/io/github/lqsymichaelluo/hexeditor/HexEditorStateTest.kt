@@ -53,7 +53,7 @@ class HexEditorStateTest {
     }
 
     @Test
-    fun readsAcrossPageBoundaryAndRetainsTheEofCell() = runBlocking {
+    fun readsAcrossPageBoundaryAndKeepsEofOutOfDocument() = runBlocking {
         val boundary = PAGE_BYTES.toLong()
         ByteDocument(FilledSource(boundary + 1)).use { document ->
             val editor = HexEditorState(document)
@@ -64,7 +64,7 @@ class HexEditorStateTest {
             assertTrue(editor.canType())
             editor.typeDigit(0xC)
 
-            assertArrayEquals(intArrayOf(0x34, 0xC4, 0, -1), editor.displayBytes(boundary - 1, 4))
+            assertArrayEquals(intArrayOf(0x34, 0xC4, -1, -1), editor.displayBytes(boundary - 1, 4))
         }
     }
 
@@ -79,17 +79,19 @@ class HexEditorStateTest {
             assertEquals(1L, editor.size)
             assertEquals(1L, document.size)
             assertEquals(HexCursor(1L), editor.cursor)
-            assertArrayEquals(intArrayOf(0, 0, -1), editor.displayBytes(0L, 3))
+            assertEquals(0, editor.byteAt(0L))
+            assertArrayEquals(intArrayOf(0, -1, -1), editor.displayBytes(0L, 3))
         }
     }
 
     @Test
     fun asciiPreviewDisplaysPrintableBytesAndSpace() {
-        assertEquals(" ", ByteChars[0x20])
-        assertEquals("A", ByteChars[0x41])
-        assertEquals("~", ByteChars[0x7E])
+        val labels = buildAsciiLabels(0x20, 0x7E)
+        assertEquals(" ", labels[0x20].text)
+        assertEquals("A", labels[0x41].text)
+        assertEquals("~", labels[0x7E].text)
         for (value in listOf(0x00, 0x1F, 0x7F, 0x85, 0xFF)) {
-            assertEquals(".", ByteChars[value])
+            assertEquals(".", labels[value].text)
         }
     }
 

@@ -1,0 +1,47 @@
+{
+  "name": "Mach-O Universal",
+  "extensions": ["fat","universal"],
+  "signatures": [
+    {"hex":"CAFEBABE"},
+    {"hex":"CAFEBABF"},
+    {"hex":"BEBAFECA"},
+    {"hex":"BFBAFECA"}
+  ],
+  "root": {
+    "name": "Mach-O Universal",
+    "fields": [
+      {"kind":"scalar","name":"Magic","type":"u32be"},
+      {
+        "kind": "struct",
+        "name": "FatHeader",
+        "definition": {
+          "name": "FatHeader",
+          "fields": [
+            {"kind":"scalar","name":"ArchitectureCount","type":"u32"},
+            {"kind":"assert","name":"ArchitectureCount","selector":"ArchitectureCount > 0 && ArchitectureCount <= 128"},
+            {
+              "kind": "array",
+              "name": "Architectures",
+              "element": {
+                "name": "Architecture",
+                "fields": [
+                  {"kind":"scalar","name":"CpuType","type":"u32"},
+                  {"kind":"scalar","name":"CpuSubtype","type":"u32"},
+                  {"kind":"scalar","name":"Offset","type":"u32","if":"Magic == 0xCAFEBABE || Magic == 0xBEBAFECA"},
+                  {"kind":"scalar","name":"Size","type":"u32","if":"Magic == 0xCAFEBABE || Magic == 0xBEBAFECA"},
+                  {"kind":"scalar","name":"Offset","type":"u64","if":"Magic == 0xCAFEBABF || Magic == 0xBFBAFECA"},
+                  {"kind":"scalar","name":"Size","type":"u64","if":"Magic == 0xCAFEBABF || Magic == 0xBFBAFECA"},
+                  {"kind":"scalar","name":"Alignment","type":"u32"},
+                  {"kind":"scalar","name":"Reserved","type":"u32","if":"Magic == 0xCAFEBABF || Magic == 0xBFBAFECA"},
+                  {"kind":"bytes","name":"Slice","lengthExpr":"Size","offsetExpr":"Offset"}
+                ]
+              },
+              "countExpr": "ArchitectureCount"
+            }
+          ],
+          "endianExpr": "Magic == 0xBEBAFECA || Magic == 0xBFBAFECA"
+        }
+      }
+    ]
+  }
+}

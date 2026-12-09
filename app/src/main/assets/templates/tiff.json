@@ -1,0 +1,58 @@
+{
+  "name": "TIFF (Classic)",
+  "extensions": ["tif","tiff","dng"],
+  "signatures": [{"hex":"49492A00"},{"hex":"4D4D002A"}],
+  "definitions": {
+    "IFD": {
+      "name": "IFD",
+      "fields": [
+        {"kind":"scalar","name":"EntryCount","type":"u16"},
+        {"kind":"array","name":"Entries","ref":"Tag","countExpr":"EntryCount"},
+        {"kind":"scalar","name":"NextIFD","type":"u32","format":"hex"}
+      ]
+    },
+    "Tag": {
+      "name": "Tag",
+      "fields": [
+        {
+          "kind": "scalar",
+          "name": "TagId",
+          "type": "u16",
+          "enum": {
+            "256": "ImageWidth",
+            "257": "ImageLength",
+            "258": "BitsPerSample",
+            "259": "Compression",
+            "273": "StripOffsets",
+            "274": "Orientation",
+            "279": "StripByteCounts",
+            "34665": "ExifIFD"
+          }
+        },
+        {"kind":"scalar","name":"FieldType","type":"u16"},
+        {"kind":"scalar","name":"Count","type":"u32"},
+        {"kind":"scalar","name":"ValueOrOffset","type":"u32"}
+      ]
+    }
+  },
+  "root": {
+    "name": "TIFF (Classic)",
+    "fields": [
+      {"kind":"scalar","name":"ByteOrder","type":"u16be","format":"fourcc"},
+      {
+        "kind": "struct",
+        "name": "Header",
+        "definition": {
+          "name": "Header",
+          "fields": [
+            {"kind":"scalar","name":"Version","type":"u16"},
+            {"kind":"assert","name":"Version","selector":"Version == 42"},
+            {"kind":"scalar","name":"FirstIFD","type":"u32"},
+            {"kind":"struct","name":"ImageFileDirectory","ref":"IFD","if":"FirstIFD != 0","offsetExpr":"FirstIFD"}
+          ],
+          "endianExpr": "ByteOrder == 0x4949"
+        }
+      }
+    ]
+  }
+}

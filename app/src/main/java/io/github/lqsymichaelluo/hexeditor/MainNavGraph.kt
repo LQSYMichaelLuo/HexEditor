@@ -73,6 +73,9 @@ fun MainNavGraph(
                 paddingValues = paddingValues,
                 openAcknowledgementsScreen = {
                     rootNavController.navigate("acknowledgements")
+                },
+                openTemplateManagerScreen = {
+                    rootNavController.navigate("templates")
                 }
             )
         }

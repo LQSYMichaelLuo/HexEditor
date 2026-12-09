@@ -1,0 +1,19 @@
+{
+  "name": "7z",
+  "extensions": ["7z"],
+  "signatures": [{"hex":"377ABCAF271C"}],
+  "root": {
+    "name": "7z",
+    "fields": [
+      {"kind":"magic","name":"Signature","value":"377ABCAF271C"},
+      {"kind":"scalar","name":"VersionMajor","type":"u8"},
+      {"kind":"scalar","name":"VersionMinor","type":"u8"},
+      {"kind":"scalar","name":"StartHeaderCRC","type":"u32"},
+      {"kind":"scalar","name":"NextHeaderOffset","type":"u64"},
+      {"kind":"scalar","name":"NextHeaderSize","type":"u64"},
+      {"kind":"scalar","name":"NextHeaderCRC","type":"u32"},
+      {"kind":"bytes","name":"PackedStreams","lengthExpr":"NextHeaderOffset"},
+      {"kind":"bytes","name":"NextHeader","lengthExpr":"NextHeaderSize"}
+    ]
+  }
+}

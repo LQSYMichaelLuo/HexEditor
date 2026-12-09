@@ -18,8 +18,16 @@ object Prefs {
             sp.getBoolean("dynamicColor", true)
         AppFlags.seedColor.longValue =
             sp.getLong("seedColor", 0xFF06B6D4)
+        AppFlags.fontSize.intValue =
+            sp.getInt("fontSize", 12)
+        AppFlags.startShowByte.intValue =
+            sp.getInt("startShowByte", 0x20)
+        AppFlags.stopShowByte.intValue =
+            sp.getInt("stopShowByte", 0x7E)
         AppFlags.paletteStyle.value =
             (sp.getString("paletteStyle", "TonalSpot") ?: "TonalSpot").toPaletteStyle()
+        AppFlags.appLanguage.value =
+            AppLanguage.fromStored(sp.getString("appLanguage", AppLanguage.System.name))
     }
 
     fun setThemeMode(value: ThemeMode) {
@@ -32,6 +40,26 @@ object Prefs {
 
     fun setThemeColor(value: Long) {
         sp.edit { putLong("seedColor", value) }
+    }
+
+    fun setFontSize(value: Int) {
+        sp.edit { putInt("fontSize", value) }
+    }
+
+    fun setStartShowByte(value: Int) {
+        sp.edit { putInt("startShowByte", value) }
+    }
+
+    fun setStopShowByte(value: Int) {
+        sp.edit { putInt("stopShowByte", value) }
+    }
+
+    fun setAppLanguage(value: AppLanguage) {
+        sp.edit { putString("appLanguage", value.name) }
+    }
+
+    fun clearSavedAppLanguage() {
+        sp.edit { remove("appLanguage") }
     }
 
     fun setPaletteStyle(value: PaletteStyle) {

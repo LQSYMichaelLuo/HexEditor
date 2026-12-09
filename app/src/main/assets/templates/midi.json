@@ -1,0 +1,39 @@
+{
+  "name": "Standard MIDI",
+  "extensions": ["mid","midi"],
+  "signatures": [{"hex":"4D546864"}],
+  "endian": "big",
+  "root": {
+    "name": "Standard MIDI",
+    "fields": [
+      {"kind":"magic","name":"MThd","value":"4D546864"},
+      {"kind":"scalar","name":"HeaderLength","type":"u32"},
+      {
+        "kind": "struct",
+        "name": "Header",
+        "definition": {
+          "name": "Header",
+          "fields": [
+            {"kind":"scalar","name":"Format","type":"u16"},
+            {"kind":"scalar","name":"NumberOfTracks","type":"u16"},
+            {"kind":"scalar","name":"Division","type":"u16"}
+          ]
+        },
+        "lengthExpr": "HeaderLength"
+      },
+      {
+        "kind": "array",
+        "name": "Tracks",
+        "element": {
+          "name": "Track",
+          "fields": [
+            {"kind":"magic","name":"MTrk","value":"4D54726B"},
+            {"kind":"scalar","name":"TrackLength","type":"u32"},
+            {"kind":"bytes","name":"Events","lengthExpr":"TrackLength"}
+          ]
+        },
+        "countExpr": "Header.NumberOfTracks"
+      }
+    ]
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "name": "TensorFlow Lite",
+  "extensions": ["tflite"],
+  "signatures": [{"offset":4,"hex":"54464C33"}],
+  "root": {
+    "name": "TensorFlow Lite",
+    "fields": [
+      {"kind":"scalar","name":"RootTableOffset","type":"u32"},
+      {"kind":"magic","name":"FileIdentifier","value":"54464C33"},
+      {
+        "kind": "struct",
+        "name": "Model",
+        "definition": {
+          "name": "Model",
+          "fields": [
+            {"kind":"scalar","name":"VTableDistance","type":"i32"},
+            {
+              "kind": "struct",
+              "name": "VTable",
+              "definition": {
+                "name": "VTable",
+                "fields": [
+                  {"kind":"scalar","name":"VTableLength","type":"u16"},
+                  {"kind":"scalar","name":"TableLength","type":"u16"},
+                  {"kind":"array","name":"FieldOffsets","type":"u16","countExpr":"(VTableLength - 4) / 2"}
+                ]
+              },
+              "offsetExpr": "RootTableOffset - VTableDistance"
+            }
+          ]
+        },
+        "offsetExpr": "RootTableOffset"
+      }
+    ]
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "name": "PCAP",
+  "extensions": ["pcap","cap"],
+  "signatures": [
+    {"hex":"A1B2C3D4"},
+    {"hex":"D4C3B2A1"},
+    {"hex":"A1B23C4D"},
+    {"hex":"4D3CB2A1"}
+  ],
+  "root": {
+    "name": "PCAP",
+    "fields": [
+      {"kind":"scalar","name":"Magic","type":"u32be"},
+      {
+        "kind": "struct",
+        "name": "Capture",
+        "definition": {
+          "name": "Capture",
+          "fields": [
+            {"kind":"scalar","name":"VersionMajor","type":"u16"},
+            {"kind":"scalar","name":"VersionMinor","type":"u16"},
+            {"kind":"scalar","name":"Reserved1","type":"u32"},
+            {"kind":"scalar","name":"Reserved2","type":"u32"},
+            {"kind":"scalar","name":"SnapLen","type":"u32"},
+            {"kind":"scalar","name":"LinkType","type":"u32"},
+            {
+              "kind": "array",
+              "name": "Packets",
+              "element": {
+                "name": "Packet",
+                "fields": [
+                  {"kind":"scalar","name":"TimestampSeconds","type":"u32"},
+                  {"kind":"scalar","name":"TimestampFraction","type":"u32"},
+                  {"kind":"scalar","name":"CapturedLength","type":"u32"},
+                  {"kind":"scalar","name":"OriginalLength","type":"u32"},
+                  {"kind":"bytes","name":"Data","lengthExpr":"CapturedLength"}
+                ]
+              },
+              "untilEof": true
+            }
+          ],
+          "endianExpr": "Magic == 0xD4C3B2A1 || Magic == 0x4D3CB2A1"
+        }
+      }
+    ]
+  }
+}

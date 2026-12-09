@@ -1,0 +1,58 @@
+{
+  "name": "TAR (ustar)",
+  "extensions": ["tar"],
+  "signatures": [{"offset":257,"hex":"7573746172"}],
+  "definitions": {
+    "Entry": {
+      "name": "Entry",
+      "fields": [
+        {"kind":"ascii","name":"Name","length":100},
+        {"kind":"ascii","name":"Mode","length":8},
+        {"kind":"ascii","name":"UID","length":8},
+        {"kind":"ascii","name":"GID","length":8},
+        {"kind":"scalar","name":"SizeDigit0","type":"u8","format":"fourcc"},
+        {"kind":"scalar","name":"SizeDigit1","type":"u8","format":"fourcc"},
+        {"kind":"scalar","name":"SizeDigit2","type":"u8","format":"fourcc"},
+        {"kind":"scalar","name":"SizeDigit3","type":"u8","format":"fourcc"},
+        {"kind":"scalar","name":"SizeDigit4","type":"u8","format":"fourcc"},
+        {"kind":"scalar","name":"SizeDigit5","type":"u8","format":"fourcc"},
+        {"kind":"scalar","name":"SizeDigit6","type":"u8","format":"fourcc"},
+        {"kind":"scalar","name":"SizeDigit7","type":"u8","format":"fourcc"},
+        {"kind":"scalar","name":"SizeDigit8","type":"u8","format":"fourcc"},
+        {"kind":"scalar","name":"SizeDigit9","type":"u8","format":"fourcc"},
+        {"kind":"scalar","name":"SizeDigit10","type":"u8","format":"fourcc"},
+        {"kind":"ascii","name":"SizeTerminator","length":1},
+        {"kind":"ascii","name":"ModificationTime","length":12},
+        {"kind":"ascii","name":"Checksum","length":8},
+        {"kind":"ascii","name":"TypeFlag","length":1},
+        {"kind":"ascii","name":"LinkName","length":100},
+        {"kind":"ascii","name":"Magic","length":6},
+        {"kind":"ascii","name":"Version","length":2},
+        {"kind":"ascii","name":"UserName","length":32},
+        {"kind":"ascii","name":"GroupName","length":32},
+        {"kind":"ascii","name":"DeviceMajor","length":8},
+        {"kind":"ascii","name":"DeviceMinor","length":8},
+        {"kind":"ascii","name":"Prefix","length":155},
+        {"kind":"skip","name":"HeaderPadding","length":12},
+        {
+          "kind": "assert",
+          "name": "OctalSize",
+          "selector": "SizeDigit0 == 0 || (SizeDigit0 >= 0x30 && SizeDigit0 <= 0x37 && SizeDigit1 >= 0x30 && SizeDigit1 <= 0x37 && SizeDigit2 >= 0x30 && SizeDigit2 <= 0x37 && SizeDigit3 >= 0x30 && SizeDigit3 <= 0x37 && SizeDigit4 >= 0x30 && SizeDigit4 <= 0x37 && SizeDigit5 >= 0x30 && SizeDigit5 <= 0x37 && SizeDigit6 >= 0x30 && SizeDigit6 <= 0x37 && SizeDigit7 >= 0x30 && SizeDigit7 <= 0x37 && SizeDigit8 >= 0x30 && SizeDigit8 <= 0x37 && SizeDigit9 >= 0x30 && SizeDigit9 <= 0x37 && SizeDigit10 >= 0x30 && SizeDigit10 <= 0x37)"
+        },
+        {
+          "kind": "bytes",
+          "name": "Data",
+          "lengthExpr": "((SizeDigit0 - 0x30) << 30) + ((SizeDigit1 - 0x30) << 27) + ((SizeDigit2 - 0x30) << 24) + ((SizeDigit3 - 0x30) << 21) + ((SizeDigit4 - 0x30) << 18) + ((SizeDigit5 - 0x30) << 15) + ((SizeDigit6 - 0x30) << 12) + ((SizeDigit7 - 0x30) << 9) + ((SizeDigit8 - 0x30) << 6) + ((SizeDigit9 - 0x30) << 3) + ((SizeDigit10 - 0x30) << 0)",
+          "if": "SizeDigit0 != 0"
+        },
+        {"kind":"skip","name":"DataPadding","lengthExpr":"(512 - (($offset - $start) % 512)) % 512","if":"SizeDigit0 != 0"}
+      ]
+    }
+  },
+  "root": {
+    "name": "TAR (ustar)",
+    "fields": [
+      {"kind":"array","name":"Entries","ref":"Entry","untilEof":true,"untilExpr":"SizeDigit0 == 0"}
+    ]
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "name": "SQLite 3",
+  "extensions": ["sqlite","sqlite3","db","db3"],
+  "signatures": [{"hex":"53514C69746520666F726D6174203300"}],
+  "endian": "big",
+  "root": {
+    "name": "SQLite 3",
+    "fields": [
+      {"kind":"magic","name":"Signature","value":"53514C69746520666F726D6174203300"},
+      {"kind":"scalar","name":"PageSize","type":"u16"},
+      {"kind":"scalar","name":"WriteVersion","type":"u8"},
+      {"kind":"scalar","name":"ReadVersion","type":"u8"},
+      {"kind":"scalar","name":"ReservedPerPage","type":"u8"},
+      {"kind":"scalar","name":"MaxEmbeddedPayload","type":"u8"},
+      {"kind":"scalar","name":"MinEmbeddedPayload","type":"u8"},
+      {"kind":"scalar","name":"LeafPayload","type":"u8"},
+      {"kind":"scalar","name":"FileChangeCounter","type":"u32"},
+      {"kind":"scalar","name":"DatabaseSizeInPages","type":"u32"},
+      {"kind":"scalar","name":"FirstFreelistTrunk","type":"u32"},
+      {"kind":"scalar","name":"TotalFreelistPages","type":"u32"},
+      {"kind":"scalar","name":"SchemaCookie","type":"u32"},
+      {"kind":"scalar","name":"SchemaFormat","type":"u32"},
+      {"kind":"scalar","name":"DefaultPageCacheSize","type":"u32"},
+      {"kind":"scalar","name":"LargestRootPage","type":"u32"},
+      {"kind":"scalar","name":"TextEncoding","type":"u32"},
+      {"kind":"scalar","name":"UserVersion","type":"u32"},
+      {"kind":"scalar","name":"IncrementalVacuum","type":"u32"},
+      {"kind":"scalar","name":"ApplicationID","type":"u32"},
+      {"kind":"bytes","name":"Reserved","length":20},
+      {"kind":"scalar","name":"VersionValidFor","type":"u32"},
+      {"kind":"scalar","name":"SQLiteVersion","type":"u32"},
+      {"kind":"assert","name":"PageSize","selector":"PageSize == 1 || (PageSize >= 512 && PageSize <= 32768 && (PageSize & (PageSize - 1)) == 0)"},
+      {"kind":"bytes","name":"Page1","lengthExpr":"(PageSize == 1) * 65535 + PageSize - 100"},
+      {
+        "kind": "array",
+        "name": "Pages",
+        "element": {
+          "name": "Page",
+          "fields": [
+            {"kind":"bytes","name":"PageData","lengthExpr":"(PageSize == 1) * 65535 + PageSize"}
+          ]
+        },
+        "untilEof": true
+      }
+    ]
+  }
+}

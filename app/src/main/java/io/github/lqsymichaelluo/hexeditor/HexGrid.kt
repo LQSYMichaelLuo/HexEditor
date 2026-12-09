@@ -41,13 +41,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -56,27 +55,60 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.graphics.ColorUtils
+import io.github.lqsymichaelluo.hexeditor.structure.ui.fieldColor
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-private val HexCellWidth = 24.dp
-private val AsciiCellMinWidth = 8.dp
 private val DividerWidth = 3.dp
-private val RowHeight = 32.dp
 private val ScrollerWidth = 12.dp
 private val GutterWidth = 12.dp
+private val OffsetEndPadding = 8.dp
+private val ScrollbarVerticalPadding = 4.dp
+private val CellCornerRadius = 4.dp
+
 private val EmptyHexCell = AnnotatedString("··")
 private val EmptyAsciiCell = AnnotatedString(".")
 private val CursorAsciiCell = AnnotatedString("_")
-private val AsciiLabels = Array(256) { AnnotatedString(ByteChars[it]) }
-private val ActiveNibble = SpanStyle(textDecoration = TextDecoration.Underline, fontWeight = FontWeight.Bold)
+
+private val ActiveNibble =
+    SpanStyle(textDecoration = TextDecoration.Underline, fontWeight = FontWeight.Bold)
 private val PlainNibble = SpanStyle()
+
+private data class HexGridMetrics(
+    val textStyle: TextStyle,
+    val hexCellWidth: Dp,
+    val asciiCellMinWidth: Dp,
+    val rowHeight: Dp,
+    val cellVerticalPadding: Dp
+)
+
+private fun computeMetrics(
+    textMeasurer: TextMeasurer,
+    density: Density,
+    style: TextStyle
+): HexGridMetrics {
+    val ascii = textMeasurer.measure("M", style).size
+    val hex = textMeasurer.measure(cursorHex(0xFF, lowNibble = false), style).size
+    val charWidth = with(density) { ascii.width.toDp() }
+    val hexWidth = with(density) { hex.width.toDp() }
+    val textHeight = with(density) { maxOf(ascii.height, hex.height).toDp() }
+    val rowSpacing = (textHeight * 0.65f).coerceIn(6.dp, 14.dp)
+    return HexGridMetrics(
+        textStyle = style,
+        hexCellWidth = hexWidth + charWidth.coerceIn(4.dp, 12.dp),
+        asciiCellMinWidth = charWidth,
+        rowHeight = textHeight + rowSpacing,
+        cellVerticalPadding = rowSpacing / 4
+    )
+}
 
 @Composable
 internal fun HexGrid(state: HexEditorState, compact: Boolean, modifier: Modifier = Modifier) {
@@ -91,36 +123,56 @@ internal fun HexGrid(state: HexEditorState, compact: Boolean, modifier: Modifier
     val shape = if (compact) RectangleShape else RoundedCornerShape(8.dp)
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val style = MaterialTheme.typography.bodySmall.merge(TextStyle(fontFamily = FontFamily.Monospace))
-
-    BoxWithConstraints(modifier.background(background, shape).clipToBounds()) {
+    val fontSize = AppFlags.fontSize.intValue.sp
+ 
+    val startShowByte = AppFlags.startShowByte.intValue
+    val stopShowByte = AppFlags.stopShowByte.intValue
+    val asciiLabels = remember(startShowByte, stopShowByte) {
+        buildAsciiLabels(startShowByte, stopShowByte)
+    }
+    val style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = fontSize)
+    val metrics = remember(textMeasurer, density, style) {
+        computeMetrics(textMeasurer, density, style)
+    }
+    BoxWithConstraints(modifier
+        .background(background, shape)
+        .clipToBounds()) {
         val contentWidth = maxWidth - GutterWidth - ScrollerWidth
-        val columnWidth = HexCellWidth + AsciiCellMinWidth
-        val rowHeightPx = with(density) { RowHeight.roundToPx().coerceAtLeast(1) }
+        val columnWidth = metrics.hexCellWidth + metrics.asciiCellMinWidth
+        val rowHeightPx = with(density) { metrics.rowHeight.roundToPx().coerceAtLeast(1) }
         val viewport = HexGridViewport(constraints.maxHeight, rowHeightPx)
         val maxColumns = ((contentWidth - DividerWidth * 2) / columnWidth).toInt().coerceIn(1, 32)
         val lastPaddingOffset = rowOffset(viewport.rowsToFill - 1L, 0, maxColumns)
         val offsetDigits = hexDigits(maxOf(state.size, lastPaddingOffset))
         val naturalOffsetWidth = remember(textMeasurer, density, style, offsetDigits) {
             with(density) {
-                textMeasurer.measure(AnnotatedString("F".repeat(offsetDigits)), style).size.width.toDp() + 8.dp
+                textMeasurer.measure(
+                    AnnotatedString("F".repeat(offsetDigits)),
+                    style
+                ).size.width.toDp() +
+                        OffsetEndPadding
             }
         }
         val maxOffsetWidth = (contentWidth - DividerWidth * 2 - columnWidth).coerceAtLeast(0.dp)
         val offsetWidth = naturalOffsetWidth.coerceAtMost(maxOffsetWidth)
         val dataWidth = contentWidth - offsetWidth - DividerWidth * 2
         val columns = (dataWidth / columnWidth).toInt().coerceIn(1, 32)
-        val columnsAt = remember(density, offsetWidth, columns, contentWidth) {
+
+        val columnsAt = remember(density, offsetWidth, columns, contentWidth, metrics) {
             with(density) {
-                val hexStart = (offsetWidth + DividerWidth).toPx()
-                val hexWidth = HexCellWidth.toPx()
-                val asciiStart = hexStart + columns * hexWidth + DividerWidth.toPx()
-                GridColumns(columns, hexStart, hexWidth, asciiStart, (contentWidth.toPx() - asciiStart) / columns)
+                val dividerWidth = DividerWidth.roundToPx()
+                val hexStart = (offsetWidth.roundToPx() + dividerWidth).toFloat()
+                val hexWidth = metrics.hexCellWidth.roundToPx().toFloat()
+                val asciiStart = hexStart + columns * hexWidth + dividerWidth
+                val asciiWidth = (contentWidth.toPx() - asciiStart) / columns
+                GridColumns(columns, hexStart, hexWidth, asciiStart, asciiWidth)
             }
         }
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            key(state, columns) {
-                HexGridContent(state, columnsAt, viewport, offsetDigits, offsetWidth)
+            key(state, columns, rowHeightPx, startShowByte, stopShowByte) {
+                HexGridContent(
+                    state, columnsAt, viewport, offsetDigits, offsetWidth, metrics, asciiLabels
+                )
             }
         }
     }
@@ -146,7 +198,9 @@ private fun HexGridContent(
     layout: GridColumns,
     viewport: HexGridViewport,
     offsetDigits: Int,
-    offsetWidth: Dp
+    offsetWidth: Dp,
+    metrics: HexGridMetrics,
+    asciiLabels: Array<AnnotatedString>
 ) {
     val columns = layout.count
     val totalRows = dataRowCount(state.size, columns)
@@ -155,7 +209,12 @@ private fun HexGridContent(
     val windowRows = minOf(viewport.displayedRows(totalRows), ROW_WINDOW_SIZE.toLong()).toInt()
     val initialRow = remember {
         if (canScroll) {
-            restoredFirstRow(state.viewport, state.cursor?.offset, columns, viewport.fullRows.coerceAtLeast(1))
+            restoredFirstRow(
+                state.viewport,
+                state.cursor?.offset,
+                columns,
+                viewport.fullRows.coerceAtLeast(1)
+            )
                 .coerceAtMost(totalRows - 1)
         } else {
             0L
@@ -167,7 +226,7 @@ private fun HexGridContent(
     val firstWindowRow = windowStart
     var selectingRange by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val haptics = LocalHapticFeedback.current
+    val haptics = rememberEditorHaptics()
 
     val seekToRow by rememberUpdatedState<(Long, Int) -> Unit> { row, scrollOffset ->
         val target = row.coerceIn(0L, totalRows - 1)
@@ -197,8 +256,11 @@ private fun HexGridContent(
     }
 
     LaunchedEffect(list, state.retryCount) {
-        snapshotFlow { list.measuredRows() to state.cursor?.offset?.takeIf { it < state.originalSize }?.div(PAGE_BYTES) }
-            .map { (measured, cursorPage) ->
+        snapshotFlow {
+            list.measuredRows() to state.cursor?.offset?.takeIf { it < state.originalSize }
+                ?.div(PAGE_BYTES)
+        }
+            .map { [measured, cursorPage] ->
                 val rows = measured ?: (initialRow..initialRow)
                 val first = rowOffset(rows.first, 0, columns)
                 val last = rowOffset(rows.last, columns - 1, columns)
@@ -212,14 +274,14 @@ private fun HexGridContent(
                 visible to cursorPage
             }
             .distinctUntilChanged()
-            .collectLatest { (visible, cursorPage) -> state.loadPages(visible, cursorPage) }
+            .collectLatest { [visible, cursorPage] -> state.loadPages(visible, cursorPage) }
     }
 
     LaunchedEffect(list) {
         var previousCursor = state.cursor?.offset
         var wasDragging = selectingRange
         snapshotFlow { Triple(state.cursor?.offset, selectingRange, state.pendingSearchOffset) }
-            .collect { (cursor, dragging, match) ->
+            .collect { [cursor, dragging, match] ->
                 val target = match ?: cursor?.takeIf { it != previousCursor || wasDragging }
                 if (target != null && !dragging) {
                     val row = target / columns
@@ -242,17 +304,27 @@ private fun HexGridContent(
         }
     }
 
-    Box(Modifier.fillMaxSize().padding(start = GutterWidth)) {
+    Box(Modifier
+        .fillMaxSize()
+        .padding(start = GutterWidth)) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(end = ScrollerWidth)
-                .pointerInput(state) { detectTapGestures { hitTest(it)?.let(state::select) } }
+                .pointerInput(state, haptics) {
+                    detectTapGestures { point ->
+                        hitTest(point)?.let { offset ->
+                            val before = state.cursor
+                            state.select(offset)
+                            if (state.cursor != before) haptics.tick()
+                        }
+                    }
+                }
                 .pointerInput(state, haptics) {
                     detectDragGesturesAfterLongPress(
                         onDragStart = { point ->
                             hitTest(point)?.let {
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                haptics.threshold()
                                 selectingRange = true
                                 state.select(it)
                             }
@@ -260,15 +332,26 @@ private fun HexGridContent(
                         onDrag = { change, _ ->
                             change.consume()
                             val height = list.layoutInfo.viewportSize.height.toFloat()
-                            if (height > 0f) {
+                            if (height > 0f && selectingRange) {
                                 val point = change.position
                                 val step = when {
-                                    point.y < 0f -> -24f
-                                    point.y > height -> 24f
+                                    point.y < 0f -> -viewport.rowHeightPx * 0.5f
+                                    point.y > height -> viewport.rowHeightPx * 0.5f
                                     else -> 0f
                                 }
                                 if (step != 0f && listCanScroll) scope.launch { list.scrollBy(step) }
-                                hitTest(point.copy(y = point.y.coerceIn(0f, height - 1)))?.let(state::extendRange)
+                                hitTest(
+                                    point.copy(
+                                        y = point.y.coerceIn(
+                                            0f,
+                                            height - 1
+                                        )
+                                    )
+                                )?.let { offset ->
+                                    val before = state.cursor?.range
+                                    state.extendRange(offset)
+                                    if (state.cursor?.range != before) haptics.tick()
+                                }
                             }
                         },
                         onDragEnd = { selectingRange = false },
@@ -280,7 +363,7 @@ private fun HexGridContent(
         ) {
             items(windowRows, key = { firstWindowRow + it }) { index ->
                 val start = rowOffset(firstWindowRow + index, 0, columns)
-                HexRow(state, start, columns, offsetDigits, offsetWidth)
+                HexGridRow(state, start, columns, offsetDigits, offsetWidth, metrics, asciiLabels)
             }
         }
         HexScrollbar(
@@ -288,7 +371,11 @@ private fun HexGridContent(
             totalRows = totalRows,
             rowHeight = viewport.rowHeightPx,
             onSeek = { seekToRow(it.row, it.offsetPx) },
-            modifier = Modifier.align(Alignment.CenterEnd).padding(vertical = 4.dp).fillMaxHeight().width(ScrollerWidth)
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(vertical = ScrollbarVerticalPadding)
+                .fillMaxHeight()
+                .width(ScrollerWidth)
         )
     }
 }
@@ -316,25 +403,41 @@ private fun HexCursor.selectionInRow(start: Long, columns: Int): RowSelection? {
 }
 
 @Composable
-private fun HexRow(state: HexEditorState, start: Long, columns: Int, offsetDigits: Int, offsetWidth: Dp) {
+private fun HexGridRow(
+    state: HexEditorState,
+    start: Long,
+    columns: Int,
+    offsetDigits: Int,
+    offsetWidth: Dp,
+    metrics: HexGridMetrics,
+    asciiLabels: Array<AnnotatedString>
+) {
     val values by remember(state, start, columns) {
         derivedStateOf(RowBytesEquality) { state.displayBytes(start, columns) }
     }
     val dataColumns by remember(state, start, columns) {
-        derivedStateOf(structuralEqualityPolicy()) { (state.size - start).coerceIn(0L, columns.toLong()).toInt() }
+        derivedStateOf(structuralEqualityPolicy()) {
+            (state.size - start).coerceIn(
+                0L,
+                columns.toLong()
+            ).toInt()
+        }
     }
     val selection by remember(state, start, columns) {
         derivedStateOf(structuralEqualityPolicy()) { state.cursor?.selectionInRow(start, columns) }
     }
     val offset = remember(start, offsetDigits) { formatHexOffset(start, offsetDigits) }
     val scheme = MaterialTheme.colorScheme
-
-    Row(Modifier.fillMaxWidth().height(RowHeight), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(metrics.rowHeight),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Text(
             text = offset,
             modifier = Modifier.width(offsetWidth),
-            style = MaterialTheme.typography.bodySmall,
-            fontFamily = FontFamily.Monospace,
+            style = metrics.textStyle,
             color = if (dataColumns > 0) scheme.onSurfaceVariant else scheme.outlineVariant,
             maxLines = 1,
             softWrap = false,
@@ -351,9 +454,21 @@ private fun HexRow(state: HexEditorState, start: Long, columns: Int, offsetDigit
                 hasData && value >= 0 -> HexBytes[value]
                 else -> EmptyHexCell
             }
+
+            val absoluteOffset = start + column
+            val structureRange = state.structureRangeAt(absoluteOffset)
+            val structureColor = structureRange?.let { fieldColor(it.colorKey, alpha = 0.3f) }
+
             HexCell(
-                label, selected, selection?.range?.contains(column) == true, hasData,
-                Modifier.width(HexCellWidth).clip(RoundedCornerShape(4.dp))
+                label,
+                selected,
+                selection?.range?.contains(column) == true,
+                hasData,
+                structureColor,
+                metrics,
+                Modifier
+                    .width(metrics.hexCellWidth)
+                    .clip(RoundedCornerShape(CellCornerRadius))
             )
         }
         ColumnDivider(scheme.outlineVariant)
@@ -362,12 +477,22 @@ private fun HexRow(state: HexEditorState, start: Long, columns: Int, offsetDigit
             val value = values[column]
             val hasData = column < dataColumns
             val label = when {
-                hasData && value >= 0 -> AsciiLabels[value]
+                hasData && value >= 0 -> asciiLabels[value]
                 selected -> CursorAsciiCell
                 else -> EmptyAsciiCell
             }
+
+            val absoluteOffset = start + column
+            val structureRange = state.structureRangeAt(absoluteOffset)
+            val structureColor = structureRange?.let { fieldColor(it.colorKey, alpha = 0.3f) }
+
             HexCell(
-                label, selected, selection?.range?.contains(column) == true, hasData,
+                label,
+                selected,
+                selection?.range?.contains(column) == true,
+                hasData,
+                structureColor,
+                metrics,
                 Modifier.weight(1f)
             )
         }
@@ -375,11 +500,20 @@ private fun HexRow(state: HexEditorState, start: Long, columns: Int, offsetDigit
 }
 
 @Composable
-private fun HexCell(label: AnnotatedString, selected: Boolean, inRange: Boolean, hasData: Boolean, modifier: Modifier) {
+private fun HexCell(
+    label: AnnotatedString,
+    selected: Boolean,
+    inRange: Boolean,
+    hasData: Boolean,
+    structureColor: Color?,
+    metrics: HexGridMetrics,
+    modifier: Modifier
+) {
     val scheme = MaterialTheme.colorScheme
     val background = when {
         selected -> scheme.primaryContainer
         inRange -> scheme.secondaryContainer
+        structureColor != null -> structureColor
         else -> Color.Transparent
     }
     val color = when {
@@ -389,16 +523,29 @@ private fun HexCell(label: AnnotatedString, selected: Boolean, inRange: Boolean,
         else -> scheme.outlineVariant
     }
     Box(
-        modifier.fillMaxHeight().padding(vertical = 2.dp).background(background),
+        modifier
+            .fillMaxHeight()
+            .padding(vertical = metrics.cellVerticalPadding)
+            .background(background),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, color = color)
+        Text(
+            label,
+            style = metrics.textStyle,
+            color = color,
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }
 
 @Composable
 private fun ColumnDivider(color: Color) {
-    Box(Modifier.width(DividerWidth).fillMaxHeight().padding(horizontal = 1.dp).background(color))
+    Box(Modifier
+        .width(DividerWidth)
+        .fillMaxHeight()
+        .padding(horizontal = 1.dp)
+        .background(color))
 }
 
 private fun cursorHex(value: Int, lowNibble: Boolean): AnnotatedString = buildAnnotatedString {

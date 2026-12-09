@@ -1,0 +1,36 @@
+{
+  "name": "OpenType / TrueType",
+  "extensions": ["otf","ttf"],
+  "signatures": [
+    {"hex":"4F54544F"},
+    {"hex":"00010000"},
+    {"hex":"74727565"},
+    {"hex":"74797031"}
+  ],
+  "endian": "big",
+  "root": {
+    "name": "OpenType / TrueType",
+    "fields": [
+      {"kind":"scalar","name":"SfntVersion","type":"u32be","format":"fourcc"},
+      {"kind":"scalar","name":"NumTables","type":"u16"},
+      {"kind":"scalar","name":"SearchRange","type":"u16"},
+      {"kind":"scalar","name":"EntrySelector","type":"u16"},
+      {"kind":"scalar","name":"RangeShift","type":"u16"},
+      {
+        "kind": "array",
+        "name": "TableDirectory",
+        "element": {
+          "name": "TableRecord",
+          "fields": [
+            {"kind":"scalar","name":"Tag","type":"u32be","format":"fourcc"},
+            {"kind":"scalar","name":"Checksum","type":"u32"},
+            {"kind":"scalar","name":"Offset","type":"u32"},
+            {"kind":"scalar","name":"Length","type":"u32"},
+            {"kind":"bytes","name":"TableData","lengthExpr":"Length","offsetExpr":"Offset"}
+          ]
+        },
+        "countExpr": "NumTables"
+      }
+    ]
+  }
+}

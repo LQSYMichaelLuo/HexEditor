@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,12 +28,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
@@ -44,14 +44,20 @@ fun <T> DragToOpenMenu(
     onItemSelected: (T) -> Unit,
     triggerContent: @Composable () -> Unit,
     itemContent: @Composable (T, Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    popupAlignment: Alignment = Alignment.TopEnd,
+    isSelected: (T) -> Boolean = { false },
+    trigger: (@Composable (Modifier, () -> Unit) -> Unit)? = null
 ) {
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberEditorHaptics()
     var expanded by remember { mutableStateOf(false) }
     var hoveredIndex by remember { mutableIntStateOf(-1) }
     var buttonHeightPx by remember { mutableIntStateOf(0) }
     var buttonCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val itemCoordinates = remember { arrayOfNulls<LayoutCoordinates>(items.size) }
+    var dragging by remember { mutableStateOf(false) }
+    val itemCoordinates = remember(items.size) { arrayOfNulls<LayoutCoordinates>(items.size) }
+    val currentItems by rememberUpdatedState(items)
+    val currentOnItemSelected by rememberUpdatedState(onItemSelected)
 
     fun dismiss() {
         expanded = false
@@ -59,9 +65,9 @@ fun <T> DragToOpenMenu(
     }
 
     fun select(index: Int) {
-        items.getOrNull(index)?.let {
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            onItemSelected(it)
+        currentItems.getOrNull(index)?.let {
+            haptic.confirm()
+            currentOnItemSelected(it)
         }
         dismiss()
     }
@@ -81,14 +87,17 @@ fun <T> DragToOpenMenu(
         }
     }
 
-    Box (modifier = modifier) {
-        Box(
-            modifier = Modifier
+    Box(modifier = modifier) {
+        val onToggle = {
+            haptic.tick()
+            if (expanded) dismiss() else expanded = true
+        }
+        val triggerModifier = Modifier
                 .onGloballyPositioned { coordinates ->
                     buttonCoordinates = coordinates
                     buttonHeightPx = coordinates.size.height
                 }
-                .pointerInput(items) {
+                .pointerInput(items.size, haptic) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         val downPos = down.position
@@ -97,7 +106,7 @@ fun <T> DragToOpenMenu(
 
                         try {
                             while (true) {
-                                val event = awaitPointerEvent()
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
                                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
 
                                 if (!change.pressed) {
@@ -112,8 +121,9 @@ fun <T> DragToOpenMenu(
                                     (change.position - downPos).getDistance() > viewConfiguration.touchSlop
                                 ) {
                                     dragged = true
+                                    dragging = true
                                     expanded = true
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    haptic.threshold()
                                 }
 
                                 if (dragged) {
@@ -121,7 +131,7 @@ fun <T> DragToOpenMenu(
                                     val newHovered = menuIndexAt(change.position)
                                     if (newHovered != hoveredIndex) {
                                         if (newHovered != -1) {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            haptic.tick()
                                         }
                                         hoveredIndex = newHovered
                                     }
@@ -129,29 +139,30 @@ fun <T> DragToOpenMenu(
                             }
                         } finally {
                             if (dragged && expanded) dismiss()
+                            dragging = false
                         }
                     }
                 }
-                .clickable {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    if (expanded) dismiss() else expanded = true
-                }
-        ) {
-            triggerContent()
+        if (trigger != null) {
+            trigger(triggerModifier, onToggle)
+        } else {
+            Box(triggerModifier.clickable(onClick = onToggle)) {
+                triggerContent()
+            }
         }
 
         if (expanded) {
             Popup(
-                alignment = Alignment.TopEnd,
+                alignment = popupAlignment,
                 offset = IntOffset(0, buttonHeightPx),
                 properties = PopupProperties(
-                    focusable = false,
-                    dismissOnClickOutside = false,
+                    focusable = !dragging,
+                    dismissOnClickOutside = !dragging,
                     usePlatformDefaultWidth = false,
                 ),
                 onDismissRequest = ::dismiss
             ) {
-                DisposableEffect(Unit) {
+                DisposableEffect(itemCoordinates) {
                     onDispose { itemCoordinates.fill(null) }
                 }
 
@@ -167,6 +178,7 @@ fun <T> DragToOpenMenu(
                     ) {
                         items.forEachIndexed { index, item ->
                             val isHovered = index == hoveredIndex
+                            val itemSelected = isSelected(item)
                             Box(
                                 Modifier
                                     .fillMaxWidth()
@@ -174,10 +186,11 @@ fun <T> DragToOpenMenu(
                                     .onGloballyPositioned { itemCoordinates[index] = it }
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(
-                                        if (isHovered) MaterialTheme.colorScheme.primaryContainer.copy(
-                                            alpha = 0.3f
-                                        )
-                                        else Color.Transparent
+                                        when {
+                                            isHovered -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+                                            itemSelected -> MaterialTheme.colorScheme.primaryContainer
+                                            else -> Color.Transparent
+                                        }
                                     )
                                     .clickable { select(index) }
                                     .padding(horizontal = 12.dp),

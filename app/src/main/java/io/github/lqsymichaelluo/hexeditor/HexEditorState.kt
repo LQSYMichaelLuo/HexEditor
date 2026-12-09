@@ -5,10 +5,21 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.lqsymichaelluo.hexeditor.structure.model.FieldRange
+import io.github.lqsymichaelluo.hexeditor.structure.model.FileStructureAnalysis
+import io.github.lqsymichaelluo.hexeditor.structure.model.StructureNode
+import io.github.lqsymichaelluo.hexeditor.structure.parser.DocumentByteReader
+import io.github.lqsymichaelluo.hexeditor.structure.parser.FileStructureAnalyzer
+import io.github.lqsymichaelluo.hexeditor.structure.template.BinaryTemplate
+import io.github.lqsymichaelluo.hexeditor.structure.model.AnalysisIssue
+import io.github.lqsymichaelluo.hexeditor.structure.model.AnalysisWarning
+import io.github.lqsymichaelluo.hexeditor.structure.model.StructureAnalysisException
+import io.github.lqsymichaelluo.hexeditor.structure.template.ManagedTemplate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import kotlin.coroutines.cancellation.CancellationException
 
 private const val MAX_UNDO_STEPS = 100
 
@@ -99,8 +110,10 @@ internal data class HexCursor(
     val range: LongRange get() = minOf(anchor, offset)..maxOf(anchor, offset)
 }
 
-internal class SearchRequest(val pattern: ByteArray, val direction: SearchDirection)
-
+internal class SearchRequest(
+    val pattern: SearchPattern,
+    val direction: SearchDirection
+)
 internal sealed interface SearchFeedback {
     class Found(val match: ByteMatch) : SearchFeedback
     data object NotFound : SearchFeedback
@@ -139,6 +152,12 @@ internal class HexEditorState(private val document: ByteDocument) {
         private set
     var goToMode by mutableStateOf(AddressMode.HEX)
         private set
+    var quickSelectBarShow by mutableStateOf(false)
+        private set
+    var quickSelectStart by mutableStateOf("")
+        private set
+    var quickSelectEnd by mutableStateOf("")
+        private set
 
     var canUndo by mutableStateOf(false)
         private set
@@ -146,6 +165,15 @@ internal class HexEditorState(private val document: ByteDocument) {
         private set
 
     private val pages = mutableStateMapOf<Long, ByteArray>()
+    private var currentStructureRanges by mutableStateOf<List<FieldRange>>(emptyList())
+    var fileStructureAnalysis by mutableStateOf<FileStructureAnalysis?>(null)
+        private set
+    var isAnalyzingStructure by mutableStateOf(false)
+        private set
+    var structureAnalysisError by mutableStateOf<AnalysisWarning?>(null)
+        private set
+    var showStructureSheet by mutableStateOf(false)
+        private set
     private val editRevision = mutableLongStateOf(0L)
     private val undoStack = ArrayDeque<UndoAction>()
     private val redoStack = ArrayDeque<UndoAction>()
@@ -175,7 +203,7 @@ internal class HexEditorState(private val document: ByteDocument) {
     suspend fun pasteBytes(start: Long, bytes: ByteArray) {
         require(bytes.size in 1..MAX_CLIPBOARD_BYTES)
         val oldSize = size
-        val (original, newSize) = withContext(Dispatchers.IO) {
+        val [original, newSize] = withContext(Dispatchers.IO) {
             val orig = document.readOriginalBytes(start, bytes.size)
             val sz = document.overwrite(start, bytes, orig)
             orig to sz
@@ -184,7 +212,7 @@ internal class HexEditorState(private val document: ByteDocument) {
         pushAction(OverwriteAction(start, bytes, original, oldSize, newSize))
 
         size = newSize
-        editRevision.longValue++
+        markEdited()
         clearSearchFeedback()
         cursor = HexCursor(start, start + bytes.size - 1)
     }
@@ -203,7 +231,7 @@ internal class HexEditorState(private val document: ByteDocument) {
         size = newSize
         pages.clear()
         retryCount++
-        editRevision.longValue++
+        markEdited()
         clearSearchFeedback()
         cursor = HexCursor(start + insertSize - 1, start)
     }
@@ -219,7 +247,7 @@ internal class HexEditorState(private val document: ByteDocument) {
 
         pages.clear()
         retryCount++
-        editRevision.longValue++
+        markEdited()
         clearSearchFeedback()
         cursor = if (size == 0L) HexCursor(0) else HexCursor(minOf(range.first, size - 1))
     }
@@ -232,7 +260,7 @@ internal class HexEditorState(private val document: ByteDocument) {
 
         pages.clear()
         retryCount++
-        editRevision.longValue++
+        markEdited()
         clearSearchFeedback()
         cursor = if (size == 0L) HexCursor(0) else HexCursor(action.position.coerceIn(0L, size - 1))
     }
@@ -245,7 +273,7 @@ internal class HexEditorState(private val document: ByteDocument) {
 
         pages.clear()
         retryCount++
-        editRevision.longValue++
+        markEdited()
         clearSearchFeedback()
         cursor = if (size == 0L) HexCursor(0) else HexCursor(action.position.coerceIn(0L, size - 1))
     }
@@ -322,11 +350,50 @@ internal class HexEditorState(private val document: ByteDocument) {
     fun openGoTo() {
         goToBarShow = true
         closeSearch()
+        closeQuickSelect()
     }
 
     fun closeGoTo() {
         goToBarShow = false
         goToQuery = ""
+    }
+
+    fun openQuickSelect() {
+        quickSelectBarShow = true
+        closeSearch()
+        closeGoTo()
+    }
+
+    fun closeQuickSelect() {
+        quickSelectBarShow = false
+        quickSelectStart = ""
+        quickSelectEnd = ""
+    }
+
+    fun updateQuickSelectStart(query: String) {
+        quickSelectStart = query
+    }
+
+    fun updateQuickSelectEnd(query: String) {
+        quickSelectEnd = query
+    }
+
+    fun confirmQuickSelect() {
+        val start = parseQuickSelectOffset(quickSelectStart) ?: return
+        val end = parseQuickSelectOffset(quickSelectEnd) ?: return
+        val lo = minOf(start, end)
+        val hi = maxOf(start, end)
+        select(lo)
+        extendRange(hi)
+        pendingJumpOffset = lo
+        closeQuickSelect()
+    }
+
+    private fun parseQuickSelectOffset(raw: String): Long? {
+        val clean = raw.trim().removePrefix("0x").removePrefix("0X")
+        if (clean.isEmpty()) return null
+        val value = clean.toLongOrNull(16) ?: return null
+        return value.takeIf { it in 0L until size }
     }
 
     fun updateGoToQuery(query: String) {
@@ -371,6 +438,7 @@ internal class HexEditorState(private val document: ByteDocument) {
     fun openSearch() {
         searchBarShow = true
         closeGoTo()
+        closeQuickSelect()
     }
 
     fun closeSearch() {
@@ -390,7 +458,7 @@ internal class HexEditorState(private val document: ByteDocument) {
         clearSearchFeedback()
     }
 
-    fun requestSearch(pattern: ByteArray, direction: SearchDirection) {
+    fun requestSearch(pattern: SearchPattern, direction: SearchDirection) {
         if (searchRequest == null) searchRequest = SearchRequest(pattern, direction)
     }
 
@@ -405,7 +473,10 @@ internal class HexEditorState(private val document: ByteDocument) {
             searchFeedback =
                 if (match == null) SearchFeedback.NotFound else SearchFeedback.Found(match)
             if (match != null) {
-                cursor = HexCursor(match.offset, match.offset + request.pattern.size - 1)
+                cursor = HexCursor(
+                    match.offset,
+                    match.offset + request.pattern.size - 1
+                )
                 pendingSearchOffset = match.offset
             }
         } catch (failure: Exception) {
@@ -441,7 +512,7 @@ internal class HexEditorState(private val document: ByteDocument) {
             document.insertArray(index, bytes)
             pushAction(InsertAction(index, bytes))
             size = document.size
-            editRevision.longValue++
+            markEdited()
             clearSearchFeedback()
             cursor = if (selection.lowNibble) HexCursor(index + 1) else HexCursor(index, lowNibble = true)
             return
@@ -458,7 +529,7 @@ internal class HexEditorState(private val document: ByteDocument) {
         if (updated != current) {
             document.setByte(index, updated.toByte(), original)
             pushAction(SetByteAction(index, updated.toByte(), current.toByte(), original))
-            editRevision.longValue++
+            markEdited()
             clearSearchFeedback()
         }
 
@@ -575,6 +646,81 @@ internal class HexEditorState(private val document: ByteDocument) {
             entropy = entropy,
             topBytes = topBytes
         )
+    }
+
+    private fun markEdited() {
+        editRevision.longValue++
+        clearStructureAnalysis()
+    }
+
+    suspend fun rankTemplates(templates: List<ManagedTemplate>, fileName: String): List<ManagedTemplate> =
+        withContext(Dispatchers.Default) {
+            val reader = DocumentByteReader(document)
+            val analyzer = FileStructureAnalyzer()
+            templates.mapNotNull { managed ->
+                val template = managed.template ?: return@mapNotNull null
+                val priority = try {
+                    analyzer.matchPriority(reader, template, fileName)
+                } catch (_: StructureAnalysisException) {
+                    0
+                }
+                managed to priority
+            }.sortedByDescending { it.second }.map { it.first }
+        }
+
+    suspend fun analyzeFileStructure(template: BinaryTemplate) {
+        if (isAnalyzingStructure) return
+        isAnalyzingStructure = true
+        clearStructureAnalysis()
+        val revision = editRevision.longValue
+
+        try {
+            val result = withContext(Dispatchers.Default) {
+                val analyzer = FileStructureAnalyzer()
+                val reader = DocumentByteReader(document)
+                analyzer.analyze(reader, template)
+            }
+            if (revision == editRevision.longValue) {
+                fileStructureAnalysis = result
+                showStructureSheet = true
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: StructureAnalysisException) {
+            if (revision == editRevision.longValue) structureAnalysisError = e.warning
+        } catch (_: Exception) {
+            if (revision == editRevision.longValue) {
+                structureAnalysisError = AnalysisWarning(0, AnalysisIssue.READ, template.name)
+            }
+        } finally {
+            isAnalyzingStructure = false
+        }
+    }
+
+    fun closeStructureSheet() {
+        showStructureSheet = false
+    }
+
+    fun clearStructureAnalysis() {
+        showStructureSheet = false
+        fileStructureAnalysis = null
+        structureAnalysisError = null
+        currentStructureRanges = emptyList()
+    }
+
+    fun selectStructureNode(node: StructureNode): Boolean {
+        val analysis = fileStructureAnalysis ?: return false
+        currentStructureRanges = analysis.highlightRanges(node)
+        val anchor = analysis.rangesByNode[node.id] ?: currentStructureRanges.firstOrNull() ?: return false
+        jumpTo(anchor.offset)
+        return true
+    }
+
+    internal fun structureRangeAt(offset: Long): FieldRange? {
+        val ranges = currentStructureRanges
+        val result = ranges.binarySearchBy(offset) { it.offset }
+        val range = ranges.getOrNull(if (result >= 0) result else -result - 2)
+        return range?.takeIf { offset - it.offset < it.size }
     }
 
     private fun ByteArray.startsWith(vararg bytes: Int): Boolean {

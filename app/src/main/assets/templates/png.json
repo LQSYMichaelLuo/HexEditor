@@ -1,0 +1,64 @@
+{
+  "name": "PNG",
+  "extensions": ["png","apng"],
+  "signatures": [{"hex":"89504E470D0A1A0A"}],
+  "endian": "big",
+  "definitions": {
+    "Chunk": {
+      "name": "Chunk",
+      "fields": [
+        {"kind":"scalar","name":"Length","type":"u32","format":"decimal"},
+        {"kind":"scalar","name":"Type","type":"u32be","format":"fourcc"},
+        {
+          "kind": "switch",
+          "name": "Data",
+          "selector": "Type",
+          "cases": {
+            "0x49484452": {
+              "name": "IHDR",
+              "fields": [
+                {"kind":"scalar","name":"Width","type":"u32"},
+                {"kind":"scalar","name":"Height","type":"u32"},
+                {"kind":"scalar","name":"BitDepth","type":"u8"},
+                {"kind":"scalar","name":"ColorType","type":"u8"},
+                {"kind":"scalar","name":"Compression","type":"u8"},
+                {"kind":"scalar","name":"Filter","type":"u8"},
+                {"kind":"scalar","name":"Interlace","type":"u8"}
+              ]
+            },
+            "0x70485973": {
+              "name": "pHYs",
+              "fields": [
+                {"kind":"scalar","name":"PixelsPerUnitX","type":"u32"},
+                {"kind":"scalar","name":"PixelsPerUnitY","type":"u32"},
+                {"kind":"scalar","name":"UnitSpecifier","type":"u8"}
+              ]
+            },
+            "0x67414d41": {
+              "name": "gAMA",
+              "fields": [
+                {"kind":"scalar","name":"Gamma","type":"u32"}
+              ]
+            }
+          },
+          "default": {
+            "name": "Data",
+            "fields": [
+              {"kind":"bytes","name":"Payload","lengthExpr":"$remaining"}
+            ]
+          },
+          "lengthExpr": "Length"
+        },
+        {"kind":"scalar","name":"CRC","type":"u32","format":"hex"}
+      ]
+    }
+  },
+  "root": {
+    "name": "PNG",
+    "fields": [
+      {"kind":"magic","name":"Signature","value":"89504E470D0A1A0A"},
+      {"kind":"array","name":"Chunks","ref":"Chunk","untilExpr":"Type == 0x49454e44"},
+      {"kind":"bytes","name":"TrailingData","lengthExpr":"$remaining","if":"$remaining > 0"}
+    ]
+  }
+}

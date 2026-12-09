@@ -1,0 +1,57 @@
+{
+  "name": "WebAssembly",
+  "extensions": ["wasm"],
+  "signatures": [{"hex":"0061736D"}],
+  "root": {
+    "name": "WebAssembly",
+    "fields": [
+      {"kind":"magic","name":"Magic","value":"0061736D"},
+      {"kind":"scalar","name":"Version","type":"u32"},
+      {
+        "kind": "array",
+        "name": "Sections",
+        "element": {
+          "name": "Section",
+          "fields": [
+            {
+              "kind": "scalar",
+              "name": "Id",
+              "type": "u8",
+              "enum": {
+                "0": "Custom",
+                "1": "Type",
+                "2": "Import",
+                "3": "Function",
+                "4": "Table",
+                "5": "Memory",
+                "6": "Global",
+                "7": "Export",
+                "8": "Start",
+                "9": "Element",
+                "10": "Code",
+                "11": "Data",
+                "12": "DataCount",
+                "13": "Tag"
+              }
+            },
+            {"kind":"varint","name":"PayloadLength","type":"uleb128"},
+            {
+              "kind": "struct",
+              "name": "Payload",
+              "definition": {
+                "name": "Payload",
+                "fields": [
+                  {"kind":"varint","name":"NameLength","type":"uleb128","if":"Id == 0"},
+                  {"kind":"string","name":"Name","lengthExpr":"NameLength","if":"Id == 0"},
+                  {"kind":"bytes","name":"Data","lengthExpr":"$remaining"}
+                ]
+              },
+              "lengthExpr": "PayloadLength"
+            }
+          ]
+        },
+        "untilEof": true
+      }
+    ]
+  }
+}

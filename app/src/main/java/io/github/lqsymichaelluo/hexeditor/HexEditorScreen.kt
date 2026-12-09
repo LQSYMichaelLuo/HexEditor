@@ -1,6 +1,5 @@
 package io.github.lqsymichaelluo.hexeditor
 
-import android.R.attr.label
 import android.annotation.SuppressLint
 import android.widget.ImageView
 import androidx.activity.compose.BackHandler
@@ -76,10 +75,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -95,6 +93,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import io.github.lqsymichaelluo.hexeditor.structure.template.ManagedTemplate
+import io.github.lqsymichaelluo.hexeditor.structure.template.TemplateRepository
+import io.github.lqsymichaelluo.hexeditor.structure.ui.FileStructureSheet
+import io.github.lqsymichaelluo.hexeditor.structure.ui.TemplatePickerDialog
+import io.github.lqsymichaelluo.hexeditor.structure.ui.structureWarningText
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -111,6 +115,14 @@ fun HexEditorScreen(
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
+    val context = LocalContext.current
+
+    val templateRepository = remember { TemplateRepository(context) }
+    var availableTemplates by remember { mutableStateOf<List<ManagedTemplate>>(emptyList()) }
+    var showTemplatePicker by remember { mutableStateOf(false) }
+    var loadingTemplates by remember { mutableStateOf(false) }
+    val structureHaptics = rememberEditorHaptics()
+    var structureJob by remember { mutableStateOf<Job?>(null) }
 
     var analysisResult by remember { mutableStateOf<FileAnalysisResult?>(null) }
     var isAnalyzing by remember { mutableStateOf(false) }
@@ -140,10 +152,30 @@ fun HexEditorScreen(
         editor?.closeGoTo()
     }
 
+    fun closeQuickSelect() {
+        focusManager.clearFocus()
+        keyboard?.hide()
+        editor?.closeQuickSelect()
+    }
+
+    LaunchedEffect(showTemplatePicker, editor, fileName) {
+        if (showTemplatePicker && editor != null) {
+            availableTemplates = try {
+                editor.rankTemplates(templateRepository.loadAllTemplates(), fileName)
+            } catch (_: java.io.IOException) {
+                emptyList()
+            } finally {
+                loadingTemplates = false
+            }
+        }
+    }
+
     LaunchedEffect(fileName) {
+        structureJob?.cancel()
         if (drawerState.targetValue == DrawerValue.Open) drawerState.close()
         analysisResult = null
         isAnalyzing = false
+        editor?.clearStructureAnalysis()
     }
 
     BackHandler(
@@ -160,10 +192,14 @@ fun HexEditorScreen(
                 drawerState.targetValue == DrawerValue.Closed,
         onBack = ::closeGoTo
     )
+    BackHandler(
+        enabled = editor?.quickSelectBarShow == true && drawerState.isClosed &&
+                drawerState.targetValue == DrawerValue.Closed,
+        onBack = ::closeQuickSelect
+    )
     BackHandler(enabled = isAnalyzing, onBack = { })
 
-    val containerColor =
-        MaterialTheme.colorScheme.surfaceContainerHigh
+    val containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
 
     Scaffold(
         modifier = modifier,
@@ -204,8 +240,15 @@ fun HexEditorScreen(
                         }
                     }
                 },
+                onStructure = {
+                    loadingTemplates = true
+                    showTemplatePicker = true
+                },
                 onGoto = {
                     editor?.openGoTo()
+                },
+                onQuickSelect = {
+                    editor?.openQuickSelect()
                 }
             )
         }
@@ -254,6 +297,54 @@ fun HexEditorScreen(
         }
     }
 
+    if (showTemplatePicker) {
+        TemplatePickerDialog(
+            templates = availableTemplates,
+            loading = loadingTemplates,
+            onSelect = { template ->
+                showTemplatePicker = false
+                structureJob = scope.launch {
+                    editor?.analyzeFileStructure(template)
+                    when {
+                        editor?.structureAnalysisError != null -> structureHaptics.reject()
+                        editor?.fileStructureAnalysis != null -> structureHaptics.confirm()
+                    }
+                }
+            },
+            onDismiss = { showTemplatePicker = false }
+        )
+    }
+
+    if (editor != null && editor.showStructureSheet && editor.fileStructureAnalysis != null) {
+        LaunchedEffect(Unit) {
+            focusManager.clearFocus()
+            keyboard?.hide()
+        }
+
+        FileStructureSheet(
+            analysis = editor.fileStructureAnalysis!!,
+            onNodeClick = { node ->
+                if (editor.selectStructureNode(node)) structureHaptics.tick()
+            },
+            onDismissRequest = {
+                editor.closeStructureSheet()
+            }
+        )
+    }
+
+    editor?.structureAnalysisError?.let { error ->
+        AlertDialog(
+            onDismissRequest = { editor.clearStructureAnalysis() },
+            title = { Text(stringResource(R.string.structure_error)) },
+            text = { Text(structureWarningText(error)) },
+            confirmButton = {
+                TextButton(onClick = { editor.clearStructureAnalysis() }) {
+                    Text(stringResource(R.string.confirm))
+                }
+            }
+        )
+    }
+
     analysisResult?.let { result ->
         FileAnalysisDialog(
             result = result,
@@ -262,16 +353,22 @@ fun HexEditorScreen(
     }
 
     if (isAnalyzing) {
-        AnalysisLoadingDialog()
+        AnalysisLoadingDialog(R.string.analyzing)
+    }
+    if (editor?.isAnalyzingStructure == true) {
+        AnalysisLoadingDialog(R.string.analyzing_real, onCancel = { structureJob?.cancel() })
     }
 }
 
 @Composable
-private fun AnalysisLoadingDialog() {
+private fun AnalysisLoadingDialog(
+    stringR: Int,
+    onCancel: (() -> Unit)? = null
+) {
     Dialog(
-        onDismissRequest = { },
+        onDismissRequest = { onCancel?.invoke() },
         properties = DialogProperties(
-            dismissOnBackPress = false,
+            dismissOnBackPress = onCancel != null,
             dismissOnClickOutside = false
         )
     ) {
@@ -280,19 +377,29 @@ private fun AnalysisLoadingDialog() {
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             tonalElevation = 6.dp
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 32.dp, vertical = 24.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(24.dp),
-                    strokeWidth = 3.dp
-                )
-                Text(
-                    text = stringResource(R.string.analyzing),
-                    style = MaterialTheme.typography.bodyLarge
-                )
+            Column(horizontalAlignment = Alignment.End) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 32.dp, vertical = 24.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(24.dp),
+                        strokeWidth = 3.dp
+                    )
+                    Text(
+                        text = stringResource(stringR),
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                }
+                if (onCancel != null) {
+                    TextButton(
+                        onClick = onCancel,
+                        modifier = Modifier.padding(end = 8.dp, bottom = 8.dp)
+                    ) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                }
             }
         }
     }
@@ -314,7 +421,9 @@ private fun EditorTopBar(
     onSave: () -> Unit,
     onSearch: () -> Unit,
     onAnalytics: () -> Unit,
-    onGoto: () -> Unit
+    onStructure: () -> Unit,
+    onGoto: () -> Unit,
+    onQuickSelect: () -> Unit
 ) {
     val titleModifier = Modifier
     val fileListLabel = stringResource(R.string.filelist)
@@ -324,9 +433,10 @@ private fun EditorTopBar(
     val searchLabel = stringResource(if (searchOpen) R.string.search_close else R.string.search)
     val analyticsLabel = stringResource(R.string.analytics)
     val gotoLabel = stringResource(R.string.addressing)
+    val structureLabel = stringResource(R.string.structure_analysis)
+    val selectorLabel = stringResource(R.string.quick_select)
     val windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
     val isCompactScreen = !windowSizeClass.isWidthAtLeastBreakpoint(600)
-
     val visibleCount = if (isCompactScreen) 1 else 5
 
     val allActions = listOf(
@@ -339,13 +449,13 @@ private fun EditorTopBar(
         TopBarAction(
             label = undoLabel,
             enabled = editor?.canUndo == true,
-            onClick = {editor?.undo()},
+            onClick = { editor?.undo() },
             iconRes = R.drawable.ic_undo
         ),
         TopBarAction(
             label = redoLabel,
             enabled = editor?.canRedo == true,
-            onClick = {editor?.redo()},
+            onClick = { editor?.redo() },
             iconRes = R.drawable.ic_redo
         ),
         TopBarAction(
@@ -353,6 +463,12 @@ private fun EditorTopBar(
             enabled = canSearch,
             onClick = onGoto,
             iconRes = R.drawable.ic_goto
+        ),
+        TopBarAction(
+            label = selectorLabel,
+            enabled = canSearch,
+            onClick = onQuickSelect,
+            iconRes = R.drawable.ic_quick_select
         ),
         TopBarAction(
             label = saveLabel,
@@ -365,6 +481,12 @@ private fun EditorTopBar(
             enabled = !isAnalyzing,
             onClick = onAnalytics,
             iconRes = R.drawable.ic_analytics
+        ),
+        TopBarAction(
+            label = structureLabel,
+            enabled = editor != null && !editor.isAnalyzingStructure,
+            onClick = onStructure,
+            iconRes = R.drawable.ic_structure_tree
         )
     )
 
@@ -458,11 +580,11 @@ private fun EditorToolbarButton(
     enabled: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberEditorHaptics()
     val modifier = Modifier.semantics { contentDescription = label }
     IconButton(
         onClick = {
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            haptic.tick()
             onClick()
         },
         modifier = modifier,
@@ -582,14 +704,14 @@ private fun EditorDrawerAction(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberEditorHaptics()
     val buttonModifier = modifier.padding(horizontal = 12.dp)
     val colors = MaterialTheme.colorScheme
     NavigationDrawerItem(
         label = { DrawerLabel(label, icon) },
         selected = false,
         onClick = {
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            haptic.tick()
             onClick()
         },
         modifier = buttonModifier,
@@ -607,7 +729,7 @@ private fun EditorDocumentItem(
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberEditorHaptics()
     val colors = MaterialTheme.colorScheme
     val background = if (isCurrent) colors.secondaryContainer else Color.Transparent
     val modifier = Modifier
@@ -622,11 +744,11 @@ private fun EditorDocumentItem(
             .background(background)
             .combinedClickable(
                 onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    haptic.tick()
                     onClick()
                 },
                 onLongClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    haptic.threshold()
                     onLongClick()
                 },
                 role = Role.Tab
@@ -679,7 +801,7 @@ fun DeleteFileDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberEditorHaptics()
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = {
@@ -711,7 +833,7 @@ fun DeleteFileDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    haptic.threshold()
                     onConfirm()
                 },
                 colors = ButtonDefaults.buttonColors(
@@ -724,7 +846,7 @@ fun DeleteFileDialog(
         },
         dismissButton = {
             TextButton(onClick = {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                haptic.tick()
                 onDismiss()
             }) { Text(stringResource(R.string.cancel)) }
         }
@@ -736,7 +858,7 @@ private fun FileAnalysisDialog(
     result: FileAnalysisResult,
     onDismiss: () -> Unit
 ) {
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberEditorHaptics()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.analytics_dialog_title)) },
@@ -749,9 +871,18 @@ private fun FileAnalysisDialog(
                 AnalysisRow(stringResource(R.string.estimated_type), result.detectedType)
                 HorizontalDivider()
 
-                AnalysisRow(stringResource(R.string.printable_char), "${(result.asciiRatio * 100).format(2)} %")
-                AnalysisRow(stringResource(R.string.null_byte_ratio), "${(result.zeroCount.toDouble() / result.size * 100).format(2)} %")
-                AnalysisRow(stringResource(R.string.ff_byte_ratio), "${(result.ffCount.toDouble() / result.size * 100).format(2)} %")
+                AnalysisRow(
+                    stringResource(R.string.printable_char),
+                    "${(result.asciiRatio * 100).format(2)} %"
+                )
+                AnalysisRow(
+                    stringResource(R.string.null_byte_ratio),
+                    "${(result.zeroCount.toDouble() / result.size * 100).format(2)} %"
+                )
+                AnalysisRow(
+                    stringResource(R.string.ff_byte_ratio),
+                    "${(result.ffCount.toDouble() / result.size * 100).format(2)} %"
+                )
                 HorizontalDivider()
 
                 AnalysisRow(stringResource(R.string.info_entropy), result.entropy.format(4))
@@ -765,11 +896,16 @@ private fun FileAnalysisDialog(
 
                 if (result.topBytes.isNotEmpty()) {
                     HorizontalDivider()
-                    Text(stringResource(R.string.mfb_tip), style = MaterialTheme.typography.titleSmall)
-                    result.topBytes.forEach { (b, count) ->
+                    Text(
+                        stringResource(R.string.mfb_tip),
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    result.topBytes.forEach { [b, count] ->
                         val percent = (count.toDouble() / result.size * 100)
                         Text(
-                            text = "0x${b.toString(16).uppercase().padStart(2, '0')} : ${percent.format(2)}%",
+                            text = "0x${
+                                b.toString(16).uppercase().padStart(2, '0')
+                            } : ${percent.format(2)}%",
                             fontFamily = FontFamily.Monospace,
                             style = MaterialTheme.typography.bodyMedium
                         )
@@ -779,7 +915,7 @@ private fun FileAnalysisDialog(
         },
         confirmButton = {
             TextButton(onClick = {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                haptic.tick()
                 onDismiss()
             }) { Text(stringResource(R.string.close)) }
         }
@@ -792,7 +928,11 @@ private fun AnalysisRow(label: String, value: String) {
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Text(value, style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace)
     }
 }

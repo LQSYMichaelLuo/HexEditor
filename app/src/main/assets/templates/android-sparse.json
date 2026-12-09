@@ -1,0 +1,46 @@
+{
+  "name": "Android Sparse Image",
+  "extensions": ["simg","img"],
+  "signatures": [{"hex":"3AFF26ED"}],
+  "root": {
+    "name": "Android Sparse Image",
+    "fields": [
+      {"kind":"magic","name":"Magic","value":"3AFF26ED"},
+      {"kind":"scalar","name":"MajorVersion","type":"u16"},
+      {"kind":"scalar","name":"MinorVersion","type":"u16"},
+      {"kind":"scalar","name":"FileHeaderSize","type":"u16"},
+      {"kind":"scalar","name":"ChunkHeaderSize","type":"u16"},
+      {"kind":"scalar","name":"BlockSize","type":"u32"},
+      {"kind":"scalar","name":"TotalBlocks","type":"u32"},
+      {"kind":"scalar","name":"TotalChunks","type":"u32"},
+      {"kind":"scalar","name":"ImageChecksum","type":"u32"},
+      {"kind":"skip","name":"HeaderExtension","lengthExpr":"FileHeaderSize - $offset"},
+      {
+        "kind": "array",
+        "name": "Chunks",
+        "element": {
+          "name": "Chunk",
+          "fields": [
+            {
+              "kind": "scalar",
+              "name": "ChunkType",
+              "type": "u16",
+              "enum": {
+                "0xCAC1": "RAW",
+                "0xCAC2": "FILL",
+                "0xCAC3": "DONT_CARE",
+                "0xCAC4": "CRC32"
+              }
+            },
+            {"kind":"scalar","name":"Reserved","type":"u16"},
+            {"kind":"scalar","name":"ChunkBlocks","type":"u32"},
+            {"kind":"scalar","name":"TotalSize","type":"u32"},
+            {"kind":"skip","name":"ChunkHeaderExtension","lengthExpr":"ChunkHeaderSize - 12"},
+            {"kind":"bytes","name":"Data","lengthExpr":"TotalSize - ChunkHeaderSize"}
+          ]
+        },
+        "countExpr": "TotalChunks"
+      }
+    ]
+  }
+}

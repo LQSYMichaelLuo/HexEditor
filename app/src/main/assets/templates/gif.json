@@ -1,0 +1,103 @@
+{
+  "name": "GIF",
+  "extensions": ["gif"],
+  "signatures": [
+    {"hex":"474946383761"},
+    {"hex":"474946383961"}
+  ],
+  "definitions": {
+    "Block": {
+      "name": "Block",
+      "fields": [
+        {
+          "kind": "scalar",
+          "name": "Introducer",
+          "type": "u8",
+          "enum": {
+            "0x21": "Extension",
+            "0x2C": "ImageDescriptor",
+            "0x3B": "Trailer"
+          }
+        },
+        {"kind":"assert","name":"Introducer","selector":"Introducer == 0x21 || Introducer == 0x2C || Introducer == 0x3B"},
+        {
+          "kind": "switch",
+          "name": "BlockData",
+          "selector": "Introducer",
+          "cases": {
+            "0x2C": {
+              "name": "ImageDescriptor",
+              "fields": [
+                {"kind":"scalar","name":"ImageLeft","type":"u16"},
+                {"kind":"scalar","name":"ImageTop","type":"u16"},
+                {"kind":"scalar","name":"ImageWidth","type":"u16"},
+                {"kind":"scalar","name":"ImageHeight","type":"u16"},
+                {
+                  "kind": "scalar",
+                  "name": "ImagePacked",
+                  "type": "u8",
+                  "bits": [
+                    {"name":"LocalColorTableFlag","start":7},
+                    {"name":"InterlaceFlag","start":6},
+                    {
+                      "name": "LocalColorTableSize",
+                      "start": 0,
+                      "width": 3
+                    }
+                  ]
+                },
+                {"kind":"bytes","name":"LocalColorTable","lengthExpr":"3 * (2 << ImagePacked.LocalColorTableSize)","if":"ImagePacked.LocalColorTableFlag"},
+                {"kind":"scalar","name":"LZWMinimumCodeSize","type":"u8"},
+                {"kind":"array","name":"ImageData","ref":"SubBlock","untilExpr":"Size == 0"}
+              ]
+            },
+            "0x21": {
+              "name": "Extension",
+              "fields": [
+                {"kind":"scalar","name":"ExtensionLabel","type":"u8"},
+                {"kind":"array","name":"ExtensionData","ref":"SubBlock","untilExpr":"Size == 0"}
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "SubBlock": {
+      "name": "SubBlock",
+      "fields": [
+        {"kind":"scalar","name":"Size","type":"u8"},
+        {"kind":"bytes","name":"Data","lengthExpr":"Size"}
+      ]
+    }
+  },
+  "root": {
+    "name": "GIF",
+    "fields": [
+      {"kind":"ascii","name":"Header","length":6},
+      {"kind":"scalar","name":"LogicalScreenWidth","type":"u16"},
+      {"kind":"scalar","name":"LogicalScreenHeight","type":"u16"},
+      {
+        "kind": "scalar",
+        "name": "Packed",
+        "type": "u8",
+        "bits": [
+          {"name":"GlobalColorTableFlag","start":7},
+          {
+            "name": "ColorResolution",
+            "start": 4,
+            "width": 3
+          },
+          {
+            "name": "GlobalColorTableSize",
+            "start": 0,
+            "width": 3
+          }
+        ]
+      },
+      {"kind":"scalar","name":"BackgroundColorIndex","type":"u8"},
+      {"kind":"scalar","name":"PixelAspectRatio","type":"u8"},
+      {"kind":"bytes","name":"GlobalColorTable","lengthExpr":"3 * (2 << Packed.GlobalColorTableSize)","if":"Packed.GlobalColorTableFlag"},
+      {"kind":"array","name":"Blocks","ref":"Block","untilExpr":"Introducer == 0x3B"}
+    ]
+  }
+}

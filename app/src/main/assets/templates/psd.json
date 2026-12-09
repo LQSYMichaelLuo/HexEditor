@@ -1,0 +1,29 @@
+{
+  "name": "Photoshop PSD / PSB",
+  "extensions": ["psd","psb"],
+  "signatures": [{"hex":"38425053"}],
+  "endian": "big",
+  "root": {
+    "name": "Photoshop PSD / PSB",
+    "fields": [
+      {"kind":"magic","name":"Signature","value":"38425053"},
+      {"kind":"scalar","name":"Version","type":"u16"},
+      {"kind":"assert","name":"Version","selector":"Version == 1 || Version == 2"},
+      {"kind":"skip","name":"Reserved","length":6},
+      {"kind":"scalar","name":"Channels","type":"u16"},
+      {"kind":"scalar","name":"Height","type":"u32"},
+      {"kind":"scalar","name":"Width","type":"u32"},
+      {"kind":"scalar","name":"Depth","type":"u16"},
+      {"kind":"scalar","name":"ColorMode","type":"u16"},
+      {"kind":"scalar","name":"ColorModeDataLength","type":"u32"},
+      {"kind":"bytes","name":"ColorModeData","lengthExpr":"ColorModeDataLength"},
+      {"kind":"scalar","name":"ImageResourcesLength","type":"u32"},
+      {"kind":"bytes","name":"ImageResources","lengthExpr":"ImageResourcesLength"},
+      {"kind":"scalar","name":"LayerAndMaskLength","type":"u32","if":"Version == 1"},
+      {"kind":"scalar","name":"LayerAndMaskLength","type":"u64","if":"Version == 2"},
+      {"kind":"bytes","name":"LayerAndMaskInformation","lengthExpr":"LayerAndMaskLength"},
+      {"kind":"scalar","name":"Compression","type":"u16"},
+      {"kind":"bytes","name":"ImageData","lengthExpr":"$remaining"}
+    ]
+  }
+}

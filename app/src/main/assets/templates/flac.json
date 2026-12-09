@@ -1,0 +1,75 @@
+{
+  "name": "FLAC",
+  "extensions": ["flac"],
+  "signatures": [{"hex":"664C6143"}],
+  "endian": "big",
+  "definitions": {
+    "MetadataBlock": {
+      "name": "MetadataBlock",
+      "fields": [
+        {
+          "kind": "scalar",
+          "name": "BlockHeader",
+          "type": "u8",
+          "bits": [
+            {"name":"LastMetadataBlock","start":7},
+            {"name":"BlockType","start":0,"width":7}
+          ]
+        },
+        {"kind":"scalar","name":"LengthHi","type":"u8"},
+        {"kind":"scalar","name":"LengthLo","type":"u16"},
+        {
+          "kind": "switch",
+          "name": "BlockData",
+          "selector": "BlockHeader.BlockType",
+          "cases": {
+            "0": {
+              "name": "STREAMINFO",
+              "fields": [
+                {"kind":"scalar","name":"MinimumBlockSize","type":"u16"},
+                {"kind":"scalar","name":"MaximumBlockSize","type":"u16"},
+                {"kind":"bytes","name":"MinimumFrameSize","length":3},
+                {"kind":"bytes","name":"MaximumFrameSize","length":3},
+                {
+                  "kind": "scalar",
+                  "name": "AudioProperties",
+                  "type": "u64",
+                  "bits": [
+                    {"name":"SampleRate","start":44,"width":20},
+                    {
+                      "name": "ChannelsMinusOne",
+                      "start": 41,
+                      "width": 3
+                    },
+                    {
+                      "name": "BitsPerSampleMinusOne",
+                      "start": 36,
+                      "width": 5
+                    },
+                    {"name":"TotalSamples","start":0,"width":36}
+                  ]
+                },
+                {"kind":"bytes","name":"MD5","length":16}
+              ]
+            }
+          },
+          "default": {
+            "name": "BlockData",
+            "fields": [
+              {"kind":"bytes","name":"Payload","lengthExpr":"$remaining"}
+            ]
+          },
+          "lengthExpr": "(LengthHi << 16) | LengthLo"
+        }
+      ]
+    }
+  },
+  "root": {
+    "name": "FLAC",
+    "fields": [
+      {"kind":"magic","name":"Marker","value":"664C6143"},
+      {"kind":"array","name":"Metadata","ref":"MetadataBlock","untilExpr":"BlockHeader.LastMetadataBlock"},
+      {"kind":"bytes","name":"Frames","lengthExpr":"$remaining"}
+    ]
+  }
+}

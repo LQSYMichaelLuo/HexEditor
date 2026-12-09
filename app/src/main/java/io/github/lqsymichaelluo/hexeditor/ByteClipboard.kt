@@ -26,6 +26,8 @@ internal fun parseClipboard(text: String, asText: Boolean): PasteData {
     if (text.isEmpty() || (!asText && text.isBlank())) return PasteData.Empty
     if (asText && text.length > MAX_CLIPBOARD_BYTES) return PasteData.TooLarge
     val mode = if (asText) SearchMode.TEXT else SearchMode.HEX
-    val bytes = mode.parse(text) ?: return PasteData.InvalidHex
+    val pattern = mode.parse(text) ?: return PasteData.InvalidHex
+    if (pattern.masks.any { it.toInt() and 0xFF != 0xFF }) return PasteData.InvalidHex
+    val bytes = pattern.values
     return if (bytes.size > MAX_CLIPBOARD_BYTES) PasteData.TooLarge else PasteData.Bytes(bytes)
 }

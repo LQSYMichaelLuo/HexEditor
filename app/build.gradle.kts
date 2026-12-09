@@ -7,7 +7,7 @@ android {
     namespace = "io.github.lqsymichaelluo.hexeditor"
     compileSdk {
         version = release(37){
-            minorApiLevel = 1
+            minorApiLevel = 2
         }
     }
 
@@ -15,8 +15,8 @@ android {
         applicationId = "io.github.lqsymichaelluo.hexeditor"
         minSdk = 25
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.0.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -59,6 +59,12 @@ android {
     }
 }
 
+kotlin {
+    compilerOptions {
+        freeCompilerArgs.add("-Xname-based-destructuring=only-syntax")
+    }
+}
+
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
@@ -82,4 +88,8 @@ dependencies {
     implementation(libs.androidx.compose.adaptive)
     testImplementation(libs.junit)
     implementation(libs.materialkolor.material.kolor.material3)
+    implementation(libs.gson) {
+        exclude(group = "com.google.errorprone", module = "error_prone_annotations")
+    }
+
 }

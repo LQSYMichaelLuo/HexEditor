@@ -1,0 +1,58 @@
+{
+  "name": "Mach-O",
+  "extensions": ["macho","dylib","bundle"],
+  "signatures": [
+    {"hex":"FEEDFACE"},
+    {"hex":"CEFAEDFE"},
+    {"hex":"FEEDFACF"},
+    {"hex":"CFFAEDFE"}
+  ],
+  "root": {
+    "name": "Mach-O",
+    "fields": [
+      {"kind":"scalar","name":"Magic","type":"u32be"},
+      {
+        "kind": "struct",
+        "name": "Header",
+        "definition": {
+          "name": "Header",
+          "fields": [
+            {"kind":"scalar","name":"CpuType","type":"u32"},
+            {"kind":"scalar","name":"CpuSubtype","type":"u32"},
+            {"kind":"scalar","name":"FileType","type":"u32"},
+            {"kind":"scalar","name":"NumberOfCommands","type":"u32"},
+            {"kind":"scalar","name":"SizeOfCommands","type":"u32"},
+            {"kind":"scalar","name":"Flags","type":"u32"},
+            {"kind":"scalar","name":"Reserved","type":"u32","if":"Magic == 0xFEEDFACF || Magic == 0xCFFAEDFE"},
+            {
+              "kind": "array",
+              "name": "LoadCommands",
+              "element": {
+                "name": "LoadCommand",
+                "fields": [
+                  {
+                    "kind": "scalar",
+                    "name": "Command",
+                    "type": "u32",
+                    "enum": {
+                      "1": "LC_SEGMENT",
+                      "2": "LC_SYMTAB",
+                      "25": "LC_SEGMENT_64",
+                      "27": "LC_UUID",
+                      "50": "LC_BUILD_VERSION"
+                    }
+                  },
+                  {"kind":"scalar","name":"CommandSize","type":"u32"},
+                  {"kind":"bytes","name":"CommandData","lengthExpr":"CommandSize - 8"}
+                ]
+              },
+              "countExpr": "NumberOfCommands",
+              "lengthExpr": "SizeOfCommands"
+            }
+          ],
+          "endianExpr": "Magic == 0xCEFAEDFE || Magic == 0xCFFAEDFE"
+        }
+      }
+    ]
+  }
+}

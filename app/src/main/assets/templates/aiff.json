@@ -1,0 +1,26 @@
+{
+  "name": "IFF (AIFF / AIFC / ILBM)",
+  "extensions": ["aif","aiff","aifc","iff","ilbm"],
+  "signatures": [{"hex":"464F524D"}],
+  "endian": "big",
+  "definitions": {
+    "Chunk": {
+      "name": "Chunk",
+      "fields": [
+        {"kind":"scalar","name":"ChunkId","type":"u32be","format":"fourcc"},
+        {"kind":"scalar","name":"ChunkSize","type":"u32"},
+        {"kind":"bytes","name":"Data","lengthExpr":"ChunkSize"},
+        {"kind":"skip","name":"Padding","lengthExpr":"ChunkSize & 1","if":"ChunkSize & 1"}
+      ]
+    }
+  },
+  "root": {
+    "name": "IFF (AIFF / AIFC / ILBM)",
+    "fields": [
+      {"kind":"magic","name":"FORM","value":"464F524D"},
+      {"kind":"scalar","name":"FormSize","type":"u32"},
+      {"kind":"scalar","name":"FormType","type":"u32be","format":"fourcc"},
+      {"kind":"array","name":"Chunks","ref":"Chunk","untilEof":true,"lengthExpr":"FormSize - 4"}
+    ]
+  }
+}

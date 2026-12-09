@@ -10,11 +10,11 @@ import java.util.concurrent.CancellationException
 class ByteSearchTest {
     @Test
     fun parsesHexPairsAndUtf8Text() {
-        assertArrayEquals(byteArrayOf(0x4F, 0x2A, -1), SearchMode.HEX.parse("4f 2A\nFF"))
+        assertArrayEquals(byteArrayOf(0x4F, 0x2A, -1), SearchMode.HEX.parse("4f 2A\nFF")?.values)
         assertNull(SearchMode.HEX.parse("123"))
         assertNull(SearchMode.HEX.parse("XY"))
         assertNull(SearchMode.HEX.parse("  "))
-        assertArrayEquals(" 搜索 ".encodeToByteArray(), SearchMode.TEXT.parse(" 搜索 "))
+        assertArrayEquals(" 搜索 ".encodeToByteArray(), SearchMode.TEXT.parse(" 搜索 ")?.values)
     }
 
     @Test
@@ -28,7 +28,7 @@ class ByteSearchTest {
         ByteDocument(source(byteArrayOf(0x33) + expected)).use { document ->
             for ((mode, query) in queries) {
                 val pattern = checkNotNull(mode.parse(query))
-                assertArrayEquals(expected, pattern)
+                assertArrayEquals(expected, pattern.values)
                 assertMatch(document.find(pattern, null, SearchDirection.NEXT), 1)
             }
         }
@@ -49,7 +49,7 @@ class ByteSearchTest {
     @Test
     fun navigatesOverlappingMatchesInBothDirectionsAndWraps() {
         ByteDocument(source("ABABA".encodeToByteArray())).use { document ->
-            val pattern = "ABA".encodeToByteArray()
+            val pattern = literal("ABA".encodeToByteArray())
             assertMatch(document.find(pattern, null, SearchDirection.NEXT), 0)
             assertMatch(document.find(pattern, 0, SearchDirection.NEXT), 2)
             assertMatch(document.find(pattern, 2, SearchDirection.NEXT), 0, wrapped = true)
@@ -66,7 +66,7 @@ class ByteSearchTest {
         data[boundary - 1] = 0x12
         data[boundary] = 0x34
         ByteDocument(source(data)).use { document ->
-            val pattern = byteArrayOf(0x12, 0x34)
+            val pattern = literal(byteArrayOf(0x12, 0x34))
             for (direction in SearchDirection.entries) {
                 assertMatch(document.find(pattern, null, direction), boundary - 1L)
             }
@@ -74,7 +74,7 @@ class ByteSearchTest {
             assertNull(document.find(pattern, null, SearchDirection.NEXT))
             document.setByte(data.size + 1L, 0x12, 0)
             assertMatch(
-                document.find(byteArrayOf(0, 0x12), null, SearchDirection.PREVIOUS),
+                document.find(literal(byteArrayOf(0, 0x12)), null, SearchDirection.PREVIOUS),
                 data.size.toLong()
             )
         }
@@ -83,17 +83,19 @@ class ByteSearchTest {
     @Test
     fun handlesEmptyDocumentsAndCancelsBetweenReads() {
         ByteDocument().use { document ->
-            assertNull(document.find(byteArrayOf(0), null, SearchDirection.NEXT))
+            assertNull(document.find(literal(byteArrayOf(0)), null, SearchDirection.NEXT))
         }
         ByteDocument(source(ByteArray(COPY_BUFFER_BYTES * 2))).use { document ->
             var checks = 0
             assertThrows(CancellationException::class.java) {
-                document.find(byteArrayOf(1), null, SearchDirection.NEXT) {
+                document.find(literal(byteArrayOf(1)), null, SearchDirection.NEXT) {
                     if (++checks == 3) throw CancellationException()
                 }
             }
         }
     }
+
+    private fun literal(bytes: ByteArray) = SearchPattern(bytes, ByteArray(bytes.size) { 0xFF.toByte() })
 
     private fun assertMatch(match: ByteMatch?, offset: Long, wrapped: Boolean = false) {
         assertEquals(offset, checkNotNull(match).offset)
