@@ -66,17 +66,21 @@ jobs:
             -Pandroid.injected.signing.key.alias=$KEY_ALIAS \
             -Pandroid.injected.signing.key.password=$KEY_PASS
 
-      - name: Rename artifacts
+      - name: Collect & rename ABI APKs
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
-          cp app/build/outputs/apk/release/app-release.apk \
-             "app/build/outputs/apk/release/HexEditor-${GITHUB_REF_NAME}.apk"
+          cd app/build/outputs/apk/release
+          for abi in arm64-v8a armeabi-v7a x86 x86_64 universal; do
+            src="app-${abi}-release.apk"
+            [ -f "$src" ] && cp "$src" "HexEditor-${abi}-${GITHUB_REF_NAME}.apk"
+          done
+          ls -lh HexEditor-*-${GITHUB_REF_NAME}.apk
 
       - name: Publish to GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: app/build/outputs/apk/release/HexEditor-${{ github.ref_name }}.apk
+          files: app/build/outputs/apk/release/HexEditor-*-${{ github.ref_name }}.apk
           generate_release_notes: true
           draft: false
           prerelease: false
