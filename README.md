@@ -1,25 +1,28 @@
 # Hex Editor
 
-A modern **Material Design 3** Hex Editor for Android, built entirely with **Jetpack Compose**.
+**A modern Material Design 3 Hex Editor for Android**, built entirely with **Jetpack Compose**.
 
-![Android](https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white)
-![Kotlin](https://img.shields.io/badge/Kotlin-2.x-7F52FF?logo=kotlin&logoColor=white)
-![Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white)
-![minSdk](https://img.shields.io/badge/minSdk-25-orange)
-![License](https://img.shields.io/badge/License-Apache%202.0-blue)
+[![Platform](https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white)](https://www.android.com)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.x-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org)
+[![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
+[![minSdk](https://img.shields.io/badge/minSdk-25-orange)](https://developer.android.com)
+[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+[![GitHub stars](https://img.shields.io/github/stars/LQSYMichaelLuo/HexEditor?style=social)](https://github.com/LQSYMichaelLuo/HexEditor)
+
+> A lightweight, smooth, fully Material You styled hexadecimal editor for Android.
 
 ---
 
-## Features
+## ✨ Features
 
 - **Classic Hex View** — Offset + Hex + ASCII layout
 - **In-place Editing** — Tap any byte and type hex digits (high / low nibble)
-- **Multi-file Support** — Open multiple files, switch via the navigation drawer
+- **Multi-file Support** — Open multiple files and switch via the navigation drawer
 - **Search** — Find bytes in Hex / Binary / Octal / Decimal / Text mode
 - **Go to Offset** — Jump directly to any address
-- **File Analysis** — Quick statistics of the current document
-- **Undo / Redo**
-- **Clipboard** — Copy & paste bytes
+- **File Analysis** — Quick statistics of the current document (size, type detection, zero/0xFF count, ASCII ratio, entropy, top bytes, etc.)
+- **Undo / Redo** — Multi-step operation history
+- **Clipboard** — Copy & paste byte sequences
 - **File Growth** — Writing past the end automatically expands the file
 - **Adaptive Layout**
   - Phone: Hex grid on top, editor panel at the bottom
@@ -27,27 +30,34 @@ A modern **Material Design 3** Hex Editor for Android, built entirely with **Jet
 - **Fast Scroller** — Drag the scrollbar with live offset preview
 - **Open / Create / Save As** — Full Storage Access Framework (SAF) support
 - **Theme Options**
-  - Light / Dark / Auto
+  - Light / Dark / Follow system
   - Dynamic Color (Material You)
   - Multiple palette styles (via MaterialKolor)
 - **Material 3 Expressive** — Modern components and motion
 
 ---
 
-## Screenshots
+## 📥 Download
 
-> *Screenshots coming soon*
+You can download the latest pre-built APKs here:
+
+- **[GitHub Releases](https://github.com/LQSYMichaelLuo/HexEditor/releases)** (recommended)
+
+Direct APK links from the repository:
+
+- [Debug APK](https://github.com/LQSYMichaelLuo/HexEditor/raw/master/app/debug/app-debug.apk)
+- [Release APK](https://github.com/LQSYMichaelLuo/HexEditor/raw/master/app/release/app-release.apk)
 
 ---
 
-## Requirements
+## 📋 Requirements
 
 - Android 7.1 (API 25) or higher
 - Android Studio Ladybug / Meerkat or newer (recommended)
 
 ---
 
-## Build & Run
+## 🚀 Build & Run
 
 ```bash
 git clone https://github.com/LQSYMichaelLuo/HexEditor.git
@@ -57,14 +67,9 @@ cd HexEditor
 
 Or simply open the project in Android Studio and click **Run**.
 
-Pre-built APKs are also available in the repository:
-
-- `app/debug/app-debug.apk`
-- `app/release/app-release.apk`
-
 ---
 
-## Tech Stack
+## 🛠 Tech Stack
 
 | Component              | Technology                                      |
 |------------------------|-------------------------------------------------|
@@ -78,7 +83,7 @@ Pre-built APKs are also available in the repository:
 
 ---
 
-## Project Structure
+## 📁 Project Structure
 
 ```
 app/src/main/java/io/github/lqsymichaelluo/hexeditor/
@@ -94,7 +99,7 @@ app/src/main/java/io/github/lqsymichaelluo/hexeditor/
 ├── HexScrollbar.kt              # Fast scroller
 ├── HexSearchPanel.kt            # Search UI
 ├── HexClipboardToolbar.kt
-├── ByteDocument.kt              # Document model
+├── ByteDocument.kt              # Document model (efficient edit / insert / delete)
 ├── ByteSearch.kt                # Search engine (Hex/Bin/Oct/Dec/Text)
 ├── ByteClipboard.kt
 ├── SafByteSource.kt             # SAF-backed byte source
@@ -107,7 +112,7 @@ app/src/main/java/io/github/lqsymichaelluo/hexeditor/
 
 ---
 
-## Usage
+## 📖 Usage
 
 1. Launch the app.
 2. Tap **Open File** to open an existing file, or **New File** to create a blank one.
@@ -123,7 +128,7 @@ app/src/main/java/io/github/lqsymichaelluo/hexeditor/
 
 ---
 
-## Settings
+## ⚙️ Settings
 
 - **Theme Mode** — Light / Dark / Follow system
 - **Dynamic Color** — Use Material You colors from the wallpaper
@@ -132,7 +137,7 @@ app/src/main/java/io/github/lqsymichaelluo/hexeditor/
 
 ---
 
-## License
+## 📄 License
 
 ```
 Copyright 2025-2026 LQSYMichaelLuo
@@ -152,7 +157,7 @@ limitations under the License.
 
 ---
 
-## Author
+## 👤 Author
 
 **LQSYMichaelLuo**  
 GitHub: [https://github.com/LQSYMichaelLuo](https://github.com/LQSYMichaelLuo)
@@ -160,4 +165,3 @@ GitHub: [https://github.com/LQSYMichaelLuo](https://github.com/LQSYMichaelLuo)
 ---
 
 *A Material Hex Editor.*
-```
