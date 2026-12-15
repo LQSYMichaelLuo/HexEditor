@@ -1,5 +1,6 @@
 package io.github.lqsymichaelluo.hexeditor
 
+import android.net.Uri
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -15,3 +16,9 @@ object AppFlags {
     val stopShowByte = mutableIntStateOf(0x7E)
     val appLanguage = mutableStateOf(AppLanguage.System)
 }
+
+data class SharedData(
+    val uris: List<Uri> = emptyList(),
+    val text: String? = null,
+    val action: String? = null
+)

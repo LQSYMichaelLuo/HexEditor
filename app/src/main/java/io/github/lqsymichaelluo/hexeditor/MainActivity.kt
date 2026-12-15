@@ -10,6 +10,9 @@ import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.isSystemInDarkTheme
 import io.github.lqsymichaelluo.hexeditor.ui.theme.HexEditorTheme
+import io.github.lumkit.io.LintFileConfiguration
+import io.github.lumkit.io.data.IoModel
+import io.github.lumkit.io.data.LintFileConfig
 
 class MainActivity : AppCompatActivity() {
 
@@ -25,6 +28,11 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        ShizukuManager.init()
+        LintFileConfiguration.instance.init(
+            this,
+            LintFileConfig(ioModel = IoModel.SHIZUKU)
+        )
         setContent {
             HexEditorTheme(
                 darkTheme = when (AppFlags.themeMode.value) {
@@ -53,5 +61,11 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         viewModel.openExternalDocument(intent)
+    }
+
+    override fun onDestroy() {
+        LintFileConfiguration.instance.destroy()
+        ShizukuManager.destroy()
+        super.onDestroy()
     }
 }

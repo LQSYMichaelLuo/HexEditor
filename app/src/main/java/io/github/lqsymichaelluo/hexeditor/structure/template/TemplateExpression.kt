@@ -2,7 +2,6 @@ package io.github.lqsymichaelluo.hexeditor.structure.template
 
 import java.math.BigInteger
 
-/** An integer expression compiled once when the JSON is loaded. */
 class TemplateExpression private constructor(private val evaluateNode: ((String) -> BigInteger) -> BigInteger) {
     fun evaluate(resolve: (String) -> BigInteger): BigInteger = evaluateNode(resolve)
 

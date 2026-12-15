@@ -2,7 +2,7 @@
     <string name="app_name">Hex Editor</string>
     <string name="home">Home</string>
     <string name="settings">Settings</string>
-    <string name="open_file">Choose the file</string>
+    <string name="open_file">Open file from SAF</string>
     <string name="new_file">Create new file</string>
 
     <string name="theme">Theme</string>
@@ -11,8 +11,15 @@
     <string name="save_fail">Save failed!</string>
     <string name="open_fail">Could not open the file.</string>
     <string name="open_invalid_uri">No supported file was provided.</string>
+    <string name="open_by_path">Open from path</string>
+    <string name="open_path_hint">Enter a file path or file:// URI. Files in Android/data and other restricted folders require Shizuku. Example: /storage/emulated/0/Android/data/&lt;package&gt;/files/demo.bin</string>
+    <string name="open_invalid_path">Invalid file path.</string>
+    <string name="open_shizuku_unavailable">This file requires Shizuku, but Shizuku is not running. Start Shizuku and try again.</string>
+    <string name="open_storage_access_required">Grant \"All files access\" to this app, then try again.</string>
+    <string name="open_shizuku_requesting">Requesting Shizuku permission…</string>
+    <string name="open_shizuku_permission_denied">Shizuku permission was denied, so the file was not opened.</string>
+    <string name="open_file_not_found">The file could not be found. Check the path and try again.</string>
     <string name="retry_read">Read failed. Retry</string>
-    <string name="open_file_2">Select another file</string>
     <string name="delete_warning_title">Warning</string>
     <string name="delete_warning_content_1">Are you sure you want to delete %1$s ?</string>
     <string name="delete_warning_content_2">This action cannot be undone. The file will be permanently removed from the list.</string>
@@ -88,7 +95,7 @@
     <string name="delete">Delete</string>
     <string name="clipboard_delete_title">Delete bytes</string>
     <string name="clipboard_deleting">Deleting...</string>
-    <string name="clipboard_delete_warning">This removes %1$d B from the document and cannot be undone.</string>
+    <string name="clipboard_delete_warning">This removes %1$d B from the document.</string>
     <string name="clipboard_delete_offset">From 0x%1$s</string>
     <string name="clipboard_deleted">Deleted · %1$d B</string>
     <string name="clipboard_delete_failed">Could not delete the selected bytes.</string>
@@ -140,6 +147,8 @@
     <string name="m3_des">Material You (Material 3) for Compose, providing dynamic color and modern components.</string>
     <string name="adaptive_des">Adaptive layout components for large screens such as foldables and tablets (e.g.  \"ListDetailPaneScaffold\"), powering responsive layouts for list-detail and related pane-based UI.</string>
     <string name="kolor_des">Compose Multiplatform library for generating dynamic Material 3 color schemes from a seed color.</string>
+    <string name="shizuku_des">Accesses files in protected folders such as Android/data by running file operations with elevated privileges through Shizuku.</string>
+    <string name="lint_file_des">Reads files through SAF, Shizuku, and direct file access with a unified API, powering file opening by path.</string>
     <string name="junit_des">Java/Kotlin unit testing framework, for local testing of core logic.</string>
     <string name="structure_analysis">Structure analysis</string>
     <string name="analyzing_real">Structure analyzing...</string>
@@ -198,4 +207,6 @@
     <string name="end_tip">End address</string>
     <string name="app_language">App language</string>
     <string name="app_language_tip">Choose a language and apply to app.</string>
+    <string name="intent_tip">Open in Hex Editor</string>
+    <string name="open_file_confirm">Open</string>
 </resources>

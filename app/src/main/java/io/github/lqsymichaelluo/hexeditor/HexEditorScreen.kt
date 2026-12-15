@@ -126,6 +126,7 @@ fun HexEditorScreen(
 
     var analysisResult by remember { mutableStateOf<FileAnalysisResult?>(null) }
     var isAnalyzing by remember { mutableStateOf(false) }
+    var showOpenPathDialog by rememberSaveable { mutableStateOf(false) }
 
     val saveDocument = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream"),
@@ -270,6 +271,7 @@ fun HexEditorScreen(
                         }
                         closeDrawer()
                     },
+                    onOpenByPath = { showOpenPathDialog = true },
                     onCreate = {
                         viewModel.createDocument()
                         closeDrawer()
@@ -295,6 +297,17 @@ fun HexEditorScreen(
                 }
             }
         }
+    }
+
+    if (showOpenPathDialog) {
+        OpenPathDialog(
+            onDismiss = { showOpenPathDialog = false },
+            onConfirm = { path ->
+                showOpenPathDialog = false
+                closeDrawer()
+                viewModel.openPath(path)
+            }
+        )
     }
 
     if (showTemplatePicker) {
@@ -629,6 +642,7 @@ private fun EditorDrawer(
     fileNames: List<String>,
     currentFileName: String,
     onOpen: () -> Unit,
+    onOpenByPath: () -> Unit,
     onCreate: () -> Unit,
     onSelect: (String) -> Unit,
     onClose: (String) -> Unit
@@ -661,7 +675,13 @@ private fun EditorDrawer(
             }
             item {
                 EditorDrawerAction(
-                    stringResource(R.string.open_file_2), R.drawable.ic_open, onOpen
+                    stringResource(R.string.open_file), R.drawable.ic_open, onOpen
+                )
+            }
+            item {
+                EditorDrawerAction(
+                    stringResource(R.string.open_by_path), R.drawable.ic_edit_outlined, onOpenByPath,
+                    Modifier.padding(top = 2.dp)
                 )
             }
             item {

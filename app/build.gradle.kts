@@ -15,8 +15,8 @@ android {
         applicationId = "io.github.lqsymichaelluo.hexeditor"
         minSdk = 25
         targetSdk = 37
-        versionCode = 2
-        versionName = "1.0.2"
+        versionCode = 7
+        versionName = "1.0.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -91,5 +91,7 @@ dependencies {
     implementation(libs.gson) {
         exclude(group = "com.google.errorprone", module = "error_prone_annotations")
     }
-
+    implementation(libs.shizuku.api)
+    implementation(libs.shizuku.provider)
+    implementation(libs.lint.file)
 }

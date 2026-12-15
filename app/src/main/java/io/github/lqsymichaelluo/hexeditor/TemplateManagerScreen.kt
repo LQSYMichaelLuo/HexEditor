@@ -1,6 +1,5 @@
 package io.github.lqsymichaelluo.hexeditor
 
-import android.R.attr.layoutDirection
 import android.annotation.SuppressLint
 import android.content.Context
 import android.provider.OpenableColumns
@@ -10,6 +9,7 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -155,156 +155,165 @@ fun TemplateManagerScreen(onBack: () -> Unit, readManual: () -> Unit) {
             }
         }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.template_manager)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            painterResource(R.drawable.baseline_arrow_back_24),
-                            stringResource(R.string.back)
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer
-                ),
-                actions = {
-                    TemplateActionButton(
-                        iconRes = R.drawable.ic_explode,
-                        labelRes = R.string.template_manager_manual_tip,
-                        enabled = true,
-                        tooltipPosition = TooltipAnchorPosition.Below
-                    ) {
-                        readManual()
-                    }
-                    TemplateActionButton(
-                        iconRes = R.drawable.ic_open,
-                        labelRes = R.string.template_import,
-                        enabled = !busy,
-                        tooltipPosition = TooltipAnchorPosition.Below
-                    ) {
-                        importTemplate.launch(
-                            arrayOf(
-                                "application/json",
-                                "text/*",
-                                "application/octet-stream"
-                            )
-                        )
-                    }
-                    TemplateActionButton(
-                        iconRes = R.drawable.ic_add,
-                        labelRes = R.string.template_new,
-                        enabled = !busy,
-                        tooltipPosition = TooltipAnchorPosition.Below
-                    ) {
-                        draft = TemplateDraft(defaultName, newTemplateJson(defaultTitle))
-                    }
-                }
-            )
-        }
-    ) { padding ->
-        val list: List<@Composable () -> Unit> = templates.mapIndexed { _, template ->
-            {
-                MaterialListItem(
-                    title = template.template?.name ?: template.fileName,
-                    subtitle = if (template.isBuiltIn)
-                        stringResource(R.string.template_bundled_file, template.fileName)
-                    else
-                        template.fileName,
-                    additionalContent = if (template.error != null) {
-                        {
-                            Text(
-                                stringResource(R.string.template_invalid),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = { Text(stringResource(R.string.template_manager)) },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                painterResource(R.drawable.baseline_arrow_back_24),
+                                stringResource(R.string.back)
                             )
                         }
-                    } else null,
-                    trailingContent = {
-                        Row {
-                            TemplateActionButton(
-                                iconRes = R.drawable.ic_edit,
-                                labelRes = R.string.template_edit,
-                                enabled = !busy
-                            ) {
-                                runOperation {
-                                    draft = TemplateDraft(
-                                        template.fileName,
-                                        repository.getRawContent(template.fileName),
-                                        existing = true
-                                    )
-                                }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer
+                    ),
+                    actions = {
+                        TemplateActionButton(
+                            iconRes = R.drawable.ic_explode,
+                            labelRes = R.string.template_manager_manual_tip,
+                            enabled = true,
+                            tooltipPosition = TooltipAnchorPosition.Below
+                        ) {
+                            readManual()
+                        }
+                        TemplateActionButton(
+                            iconRes = R.drawable.ic_open,
+                            labelRes = R.string.template_import,
+                            enabled = !busy,
+                            tooltipPosition = TooltipAnchorPosition.Below
+                        ) {
+                            importTemplate.launch(
+                                arrayOf(
+                                    "application/json",
+                                    "text/*",
+                                    "application/octet-stream"
+                                )
+                            )
+                        }
+                        TemplateActionButton(
+                            iconRes = R.drawable.ic_add,
+                            labelRes = R.string.template_new,
+                            enabled = !busy,
+                            tooltipPosition = TooltipAnchorPosition.Below
+                        ) {
+                            draft = TemplateDraft(defaultName, newTemplateJson(defaultTitle))
+                        }
+                    }
+                )
+            }
+        ) { padding ->
+            val list: List<@Composable () -> Unit> = templates.mapIndexed { _, template ->
+                {
+                    MaterialListItem(
+                        title = template.template?.name ?: template.fileName,
+                        subtitle = if (template.isBuiltIn)
+                            stringResource(R.string.template_bundled_file, template.fileName)
+                        else
+                            template.fileName,
+                        additionalContent = if (template.error != null) {
+                            {
+                                Text(
+                                    stringResource(R.string.template_invalid),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
                             }
-                            TemplateActionButton(
-                                iconRes = R.drawable.ic_save_as,
-                                labelRes = R.string.template_export,
-                                enabled = !busy
-                            ) {
-                                pendingExport = template
-                                exportTemplate.launch(template.fileName)
-                            }
-                            if (!template.isBuiltIn || template.isModified) {
+                        } else null,
+                        trailingContent = {
+                            Row {
                                 TemplateActionButton(
-                                    iconRes = if (template.isBuiltIn) R.drawable.ic_undo else R.drawable.ic_delete,
-                                    labelRes = if (template.isBuiltIn) R.string.template_restore else R.string.delete,
+                                    iconRes = R.drawable.ic_edit,
+                                    labelRes = R.string.template_edit,
                                     enabled = !busy
                                 ) {
-                                    pendingChange =
-                                        TemplateChange(template, restore = template.isBuiltIn)
+                                    runOperation {
+                                        draft = TemplateDraft(
+                                            template.fileName,
+                                            repository.getRawContent(template.fileName),
+                                            existing = true
+                                        )
+                                    }
+                                }
+                                TemplateActionButton(
+                                    iconRes = R.drawable.ic_save_as,
+                                    labelRes = R.string.template_export,
+                                    enabled = !busy
+                                ) {
+                                    pendingExport = template
+                                    exportTemplate.launch(template.fileName)
+                                }
+                                if (!template.isBuiltIn || template.isModified) {
+                                    TemplateActionButton(
+                                        iconRes = if (template.isBuiltIn) R.drawable.ic_undo else R.drawable.ic_delete,
+                                        labelRes = if (template.isBuiltIn) R.string.template_restore else R.string.delete,
+                                        enabled = !busy
+                                    ) {
+                                        pendingChange =
+                                            TemplateChange(template, restore = template.isBuiltIn)
+                                    }
                                 }
                             }
                         }
+                    )
+                }
+            }
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(
+                        top = padding.calculateTopPadding(),
+                        start = padding.calculateStartPadding(
+                            layoutDirection
+                        ),
+                        end = padding.calculateEndPadding(
+                            layoutDirection
+                        ),
+                    )
+                    .background(MaterialTheme.colorScheme.surfaceContainer),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                item {
+                    SelectionContainer(modifier = Modifier.padding(horizontal = 14.dp)) {
+                        Text(
+                            stringResource(R.string.template_data_directory, repository.path),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
-                )
-            }
-        }
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(
-                    top = padding.calculateTopPadding(),
-                    start = padding.calculateStartPadding(
-                        layoutDirection
-                    ),
-                    end = padding.calculateEndPadding(
-                        layoutDirection
+                    if (busy) LinearProgressIndicator(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp)
                     )
-                )
-                .background(MaterialTheme.colorScheme.surfaceContainer),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            item {
-                SelectionContainer(modifier = Modifier.padding(horizontal = 14.dp)) {
-                    Text(
-                        stringResource(R.string.template_data_directory, repository.path),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    if (!busy && templates.isEmpty()) {
+                        Text(stringResource(R.string.template_empty), Modifier.padding(top = 8.dp))
+                    }
+                }
+                item {
+                    MaterialCard(
+                        modifier = Modifier,
+                        contents = list
                     )
                 }
-                if (busy) LinearProgressIndicator(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp)
-                )
-                if (!busy && templates.isEmpty()) {
-                    Text(stringResource(R.string.template_empty), Modifier.padding(top = 8.dp))
+                item {
+                    Spacer(
+                        modifier = Modifier.height(
+                            padding.calculateBottomPadding()
+                        )
+                    )
                 }
             }
-            item {
-                MaterialCard(
-                    modifier = Modifier,
-                    contents = list
-                )
-            }
         }
-        Spacer(
-            modifier = Modifier.height(
-                padding.calculateBottomPadding() + 12.dp
-            )
-        )
+
     }
 
     draft?.let { initial ->

@@ -3,7 +3,7 @@
     <string name="app_name">十六進位編輯器</string>
     <string name="home">主頁</string>
     <string name="settings">設定</string>
-    <string name="open_file">選擇檔案</string>
+    <string name="open_file">依SAF打開檔案</string>
     <string name="new_file">建立檔案</string>
 
     <string name="theme">主題</string>
@@ -12,8 +12,15 @@
     <string name="save_fail">儲存失敗！</string>
     <string name="open_fail">無法打開檔案。</string>
     <string name="open_invalid_uri">沒有收到可打開的檔案。</string>
+    <string name="open_by_path">依路徑打開</string>
+    <string name="open_path_hint">輸入檔案路徑或 file:// URI。Android/data 等受限目錄中的檔案需要 Shizuku。範例：/storage/emulated/0/Android/data/套件名/files/demo.bin</string>
+    <string name="open_invalid_path">無效的檔案路徑。</string>
+    <string name="open_shizuku_unavailable">打開此檔案需要 Shizuku，但 Shizuku 未執行。請先啟動 Shizuku 再重試。</string>
+    <string name="open_storage_access_required">請為 HexEditor 授予「所有檔案存取」權限，然後重試。</string>
+    <string name="open_shizuku_requesting">正在請求 Shizuku 授權…</string>
+    <string name="open_shizuku_permission_denied">Shizuku 授權被拒絕，檔案未打開。</string>
+    <string name="open_file_not_found">找不到該檔案，請檢查路徑後重試。</string>
     <string name="retry_read">讀取失敗，重試</string>
-    <string name="open_file_2">選擇另一個檔案</string>
     <string name="delete_warning_title">警告</string>
     <string name="delete_warning_content_1">確定要刪除 %1$s 嗎？</string>
     <string name="delete_warning_content_2">此操作無法復原，檔案將從列表中永久移除。</string>
@@ -89,7 +96,7 @@
     <string name="delete">刪除</string>
     <string name="clipboard_delete_title">刪除字節</string>
     <string name="clipboard_deleting">刪除中...</string>
-    <string name="clipboard_delete_warning">將從文檔中移除 %1$d 字節，且無法復原。</string>
+    <string name="clipboard_delete_warning">將從文檔中移除 %1$d 字節。</string>
     <string name="clipboard_delete_offset">起始位址 0x%1$s</string>
     <string name="clipboard_deleted">已刪除 %1$d 字節</string>
     <string name="clipboard_delete_failed">無法刪除選中的字節。</string>
@@ -141,6 +148,8 @@
     <string name="m3_des">Material You 設計系統在 Compose 中的實現，提供動態配色與現代組件</string>
     <string name="adaptive_des">面向折疊屏、平板等大屏設備的自適應布局組件（如 ListDetailPaneScaffold）</string>
     <string name="kolor_des">從種子色生成 Material 3 動態配色方案，支持 Compose Multiplatform</string>
+    <string name="shizuku_des">透過 Shizuku 以更高權限執行檔案操作，用於存取 Android/data 等受限目錄中的檔案</string>
+    <string name="lint_file_des">提供統一的檔案讀取 API，支援 SAF、Shizuku 和直接讀取，用於依路徑打開檔案</string>
     <string name="junit_des">Java/Kotlin 單元測試框架，用于核心邏輯的本地測試</string>
     <string name="structure_analysis">結構分析</string>
     <string name="analyzing_real">結構分析中...</string>
@@ -199,4 +208,6 @@
     <string name="end_tip">末位址</string>
     <string name="app_language">應用語言</string>
     <string name="app_language_tip">選擇一門語言並應用到應用程式中。</string>
+    <string name="intent_tip">使用 HexEditor 打開</string>
+    <string name="open_file_confirm">打開</string>
 </resources>

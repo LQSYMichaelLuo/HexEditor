@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
@@ -516,7 +517,7 @@ fun SettingsScreen(
             )
             Spacer(
                 modifier = Modifier.height(
-                    124.dp
+                    paddingValues.calculateBottomPadding() + 24.dp
                 )
             )
         }

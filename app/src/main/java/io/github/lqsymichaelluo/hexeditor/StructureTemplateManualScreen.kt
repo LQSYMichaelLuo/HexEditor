@@ -1,10 +1,11 @@
 package io.github.lqsymichaelluo.hexeditor
 
-import android.R.attr.navigationIcon
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -54,11 +55,12 @@ fun StructureTemplateManualScreen(
     ) { paddingValues ->
         val layoutDirection = LocalLayoutDirection.current
         Column(
-            modifier = Modifier.padding(
-                top = paddingValues.calculateTopPadding(),
-                start = paddingValues.calculateStartPadding(layoutDirection),
-                end = paddingValues.calculateEndPadding(layoutDirection)
-            )
+            modifier = Modifier
+                .padding(
+                    top = paddingValues.calculateTopPadding(),
+                    start = paddingValues.calculateStartPadding(layoutDirection),
+                    end = paddingValues.calculateEndPadding(layoutDirection)
+                )
                 .background(MaterialTheme.colorScheme.surfaceContainer)
                 .verticalScroll(rememberScrollState())
                 .padding(vertical = 4.dp, horizontal = 12.dp)
@@ -66,6 +68,11 @@ fun StructureTemplateManualScreen(
             MarkdownText(
                 stringResource(
                     R.string.template_manual
+                )
+            )
+            Spacer(
+                modifier = Modifier.height(
+                    paddingValues.calculateBottomPadding()
                 )
             )
         }

@@ -153,12 +153,25 @@ val thankList = listOf(
         url = "https://github.com/google/gson"
     ),
     OpenSourceProject(
+        name = "Shizuku",
+        description = R.string.shizuku_des,
+        license = "Apache-2.0",
+        url = "https://github.com/RikkaApps/Shizuku-API"
+    ),
+    OpenSourceProject(
+        name = "LintFile",
+        description = R.string.lint_file_des,
+        license = "Apache-2.0",
+        url = "https://github.com/lumkit/LintFile"
+    ),
+    OpenSourceProject(
         name = "JUnit 4",
         description = R.string.junit_des,
         license = "Eclipse Public License 1.0",
         url = "https://github.com/junit-team/junit4"
     )
 )
+
 @Composable
 fun AcknowledgementsScreen(
     modifier: Modifier = Modifier,
