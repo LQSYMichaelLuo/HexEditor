@@ -12,10 +12,14 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -31,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
@@ -39,6 +44,8 @@ import kotlin.time.Duration.Companion.milliseconds
 private val ThumbMinHeight = 56.dp
 private val TrackWidth = 8.dp
 private val TrackShape = RoundedCornerShape(4.dp)
+private val OffsetBubbleShape = CircleShape
+private val OffsetBubbleGap = 6.dp
 
 @Composable
 internal fun HexScrollbar(
@@ -46,6 +53,8 @@ internal fun HexScrollbar(
     totalRows: Long,
     rowHeight: Int,
     onSeek: (HexScrollPosition) -> Unit,
+    columns: Int,
+    offsetDigits: Int,
     modifier: Modifier
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -56,7 +65,13 @@ internal fun HexScrollbar(
     val viewportHeight by remember(list) {
         derivedStateOf(structuralEqualityPolicy()) { list.layoutInfo.viewportSize.height }
     }
-    val range = remember(totalRows, viewportHeight, rowHeight) { HexScrollRange(totalRows, viewportHeight, rowHeight) }
+    val range = remember(totalRows, viewportHeight, rowHeight) {
+        HexScrollRange(
+            totalRows,
+            viewportHeight,
+            rowHeight
+        )
+    }
 
     LaunchedEffect(list.isScrollInProgress, dragging) {
         if (list.isScrollInProgress || dragging) {
@@ -88,24 +103,57 @@ internal fun HexScrollbar(
         ) {
             Box(Modifier.fillMaxSize()) {
                 Box(
-                    Modifier.align(Alignment.TopCenter).width(TrackWidth).fillMaxHeight()
-                        .clip(TrackShape).background(scheme.inverseOnSurface)
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .width(TrackWidth)
+                        .fillMaxHeight()
+                        .clip(TrackShape)
+                        .background(scheme.inverseOnSurface)
                 ) {
                     Box(
-                        Modifier.align(Alignment.TopCenter)
+                        Modifier
+                            .align(Alignment.TopCenter)
                             .offset {
-                               val fraction = if (dragging) dragFraction else {
-                                    val firstRow = list.layoutInfo.visibleItemsInfo.firstOrNull()?.key as? Long ?: 0L
+                                val fraction = if (dragging) dragFraction else {
+                                    val firstRow =
+                                        list.layoutInfo.visibleItemsInfo.firstOrNull()?.key as? Long
+                                            ?: 0L
                                     range.fraction(firstRow, list.firstVisibleItemScrollOffset)
                                 }
                                 IntOffset(0, (travel * fraction).roundToPx())
                             }
-                            .width(TrackWidth).height(thumbHeight).clip(TrackShape)
+                            .width(TrackWidth)
+                            .height(thumbHeight)
+                            .clip(TrackShape)
                             .background(if (dragging) scheme.primary else scheme.outline)
                     )
                 }
+                if (dragging) {
+                    val row = range.position(dragFraction).row
+                    Text(
+                        text = formatHexOffset(rowOffset(row, 0, columns), offsetDigits),
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .offset {
+                                IntOffset(
+                                    -(TrackWidth * 4 + OffsetBubbleGap).roundToPx(),
+                                    (travel * dragFraction + thumbHeight / 4).roundToPx()
+                                )
+                            }
+                            .wrapContentWidth(unbounded = true)
+                            .clip(OffsetBubbleShape)
+                            .background(scheme.surfaceContainerHighest)
+                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = FontFamily.Monospace,
+                        color = scheme.onSurface,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
                 Box(
-                    Modifier.fillMaxSize()
+                    Modifier
+                        .fillMaxSize()
                         .pointerInput(Unit) { detectTapGestures { seekTo(it.y) } }
                         .pointerInput(Unit) {
                             detectVerticalDragGestures(

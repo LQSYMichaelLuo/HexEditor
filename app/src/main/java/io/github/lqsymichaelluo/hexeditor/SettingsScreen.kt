@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
@@ -34,6 +33,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
@@ -46,8 +46,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.RippleConfiguration
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.rememberRangeSliderState
 import androidx.compose.material3.rememberSliderState
@@ -93,6 +95,7 @@ fun SettingsScreen(
     var cleanEnabled by remember { mutableStateOf(true) }
     var cacheSize by remember { mutableLongStateOf(0L) }
     val haptics = LocalHapticFeedback.current
+    var showKeyboardShortcuts by remember { mutableStateOf(false) }
     suspend fun refreshCacheSize() {
         cacheSize = withContext(Dispatchers.IO) { CacheManager.getCacheSize(context) }
     }
@@ -104,7 +107,6 @@ fun SettingsScreen(
             .fillMaxSize(),
         contentAlignment = Alignment.TopStart
     ) {
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -182,7 +184,8 @@ fun SettingsScreen(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     val sliderState = rememberSliderState(
                                         value = AppFlags.fontSize.intValue.toFloat(),
-                                        trackRange = 8f..24f
+                                        trackRange = 8f..24f,
+                                        steps = 15
                                     )
                                     Slider(
                                         state = sliderState,
@@ -213,7 +216,8 @@ fun SettingsScreen(
                                 val state = rememberRangeSliderState(
                                     startValue = AppFlags.startShowByte.intValue.toFloat(),
                                     endValue = AppFlags.stopShowByte.intValue.toFloat(),
-                                    trackRange = 0x00.toFloat()..0xFF.toFloat()
+                                    trackRange = 0x00.toFloat()..0xFF.toFloat(),
+                                    steps = 255
                                 )
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -224,7 +228,8 @@ fun SettingsScreen(
                                             (AppFlags.startShowByte.intValue and 0xFF).toString(
                                                 16
                                             ).padStart(2, '0').uppercase()
-                                        }(${AppFlags.startShowByte.intValue.toChar()})"
+                                        }(${AppFlags.startShowByte.intValue.toChar()})",
+                                        maxLines = 1
                                     )
                                     RangeSlider(
                                         state = state,
@@ -245,6 +250,14 @@ fun SettingsScreen(
                                     )
                                 }
                             }
+                        )
+                    },
+                    {
+                        MaterialListItem(
+                            title = stringResource(R.string.keyboard_shortcuts_title),
+                            subtitle = stringResource(R.string.keyboard_shortcuts_summary),
+                            onClick = { showKeyboardShortcuts = true },
+                            longClickEqualToClick = true
                         )
                     }
                 )
@@ -381,8 +394,8 @@ fun SettingsScreen(
                                     additionalContent = {
                                         LazyRow(
                                             horizontalArrangement = Arrangement.spacedBy(4.dp),
- 
-                                        ) {
+
+                                            ) {
                                             val colors = listOf(
                                                 0xFF6750A4,
                                                 0xFF4A6CF7,
@@ -522,6 +535,77 @@ fun SettingsScreen(
             )
         }
     }
+
+    if (showKeyboardShortcuts) {
+        AlertDialog(
+            onDismissRequest = { showKeyboardShortcuts = false },
+            title = { Text(stringResource(R.string.keyboard_shortcuts_title)) },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    KEYBOARD_SHORTCUTS.forEach { ShortcutRow(it) }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                    showKeyboardShortcuts = false
+                }) { Text(stringResource(R.string.confirm)) }
+            }
+        )
+    }
+}
+
+private data class ShortcutItem(val desc: Int, val keys: List<String>)
+
+private val KEYBOARD_SHORTCUTS = listOf(
+    ShortcutItem(R.string.shortcut_hex_input, listOf("0–9", "A–F")),
+    ShortcutItem(R.string.shortcut_move_cursor, listOf("←", "→", "↑", "↓")),
+    ShortcutItem(R.string.shortcut_extend_selection, listOf("Shift", "Arrow")),
+    ShortcutItem(R.string.shortcut_select_all, listOf("Ctrl", "A")),
+    ShortcutItem(R.string.shortcut_backspace, listOf("Backspace")),
+    ShortcutItem(R.string.shortcut_delete, listOf("Delete")),
+    ShortcutItem(R.string.shortcut_undo, listOf("Ctrl", "Z")),
+    ShortcutItem(R.string.shortcut_redo, listOf("Ctrl", "Y")),
+    ShortcutItem(R.string.shortcut_save_as, listOf("Ctrl", "S")),
+    ShortcutItem(R.string.shortcut_search, listOf("Ctrl", "F")),
+    ShortcutItem(R.string.shortcut_copy, listOf("Ctrl", "C")),
+    ShortcutItem(R.string.shortcut_paste, listOf("Ctrl", "V")),
+    ShortcutItem(R.string.shortcut_goto, listOf("Ctrl", "G")),
+    ShortcutItem(R.string.shortcut_quick_select, listOf("Ctrl", "Q")),
+    ShortcutItem(R.string.shortcut_structure, listOf("Ctrl", "T")),
+    ShortcutItem(R.string.shortcut_statistics, listOf("Ctrl", "I"))
+)
+
+@Composable
+private fun ShortcutRow(item: ShortcutItem) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = stringResource(item.desc),
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            item.keys.forEach { KeyChip(it) }
+        }
+    }
+}
+
+@Composable
+private fun KeyChip(key: String) {
+    SuggestionChip(
+        onClick = {},
+        label = { Text(key, style = MaterialTheme.typography.labelMedium) },
+        contentPadding = PaddingValues(horizontal = 10.dp)
+    )
 }
 
 @Composable

@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en" data-page="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="format-detection" content="telephone=no">
+<title>Hex Editor — Material 3 hex editor for Android</title>
+<meta name="description" content="A modern, Material 3 hex editor for Android built with Jetpack Compose. In-place editing, search, file analysis, structure templates and more.">
+<meta name="theme-color" content="#1b5e20">
+<meta property="og:title" content="Hex Editor — Material 3 hex editor for Android">
+<meta property="og:description" content="In-place editing, multi-file, search, analysis and JSON structure templates. Free & open source, Apache-2.0.">
+<meta property="og:image" content="https://lqsymichaelluo.github.io/HexEditor/icon.png">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap bar">
+    <a class="brand" href="#top"><img src="icon.png" alt="" width="32" height="32"><span>Hex Editor</span></a>
+    <nav class="links">
+      <a href="#features" data-en="Features" data-zh="功能">Features</a>
+      <a href="#download" data-en="Download" data-zh="下载">Download</a>
+      <a href="#usage" data-en="Usage" data-zh="使用">Usage</a>
+      <a href="#build" data-en="Build" data-zh="构建">Build</a>
+    </nav>
+    <div class="lang" role="group" aria-label="Language">
+      <button type="button" data-lang="en" class="on">EN</button>
+      <button type="button" data-lang="zh">中文</button>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <span class="badge" data-en="v1.0.4 · Android 7.1+ · Apache-2.0" data-zh="v1.0.4 · Android 7.1+ · Apache-2.0">v1.0.4 · Android 7.1+ · Apache-2.0</span>
+      <h1 data-en="A modern hex editor for Android" data-zh="一款现代化的安卓十六进制编辑器">A modern hex editor for Android</h1>
+      <p class="lead" data-en="Built entirely with Jetpack Compose and Material 3. Edit bytes in place, search with wildcards, analyze files and parse them with JSON structure templates — on your phone or tablet." data-zh="完全基于 Jetpack Compose 与 Material 3 构建。在手机或平板上原地编辑字节、通配符搜索、分析文件，并用 JSON 结构模板解析文件结构。">Built entirely with Jetpack Compose and Material 3. Edit bytes in place, search with wildcards, analyze files and parse them with JSON structure templates — on your phone or tablet.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/LQSYMichaelLuo/HexEditor/releases/latest" data-en="Download latest APK" data-zh="下载最新 APK">Download latest APK</a>
+        <a class="btn ghost" href="https://github.com/LQSYMichaelLuo/HexEditor">GitHub</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="features" class="section">
+  <div class="wrap">
+    <h2 data-en="Features" data-zh="功能">Features</h2>
+    <div class="cards">
+      <article><h3 data-en="In-place editing" data-zh="原地编辑">In-place editing</h3><p data-en="Tap a byte and type hex digits. Insert, delete, grow files automatically, undo and redo." data-zh="点击字节直接输入十六进制数字；支持插入、删除、自动扩展文件以及多步撤销/重做。">Tap a byte and type hex digits. Insert, delete, grow files automatically, undo and redo.</p></article>
+      <article><h3 data-en="Search" data-zh="搜索">Search</h3><p data-en="Hex with ? wildcards, binary, octal, decimal and UTF-8 text modes." data-zh="支持 Hex（? 通配）、二进制、八进制、十进制和 UTF-8 文本模式。">Hex with ? wildcards, binary, octal, decimal and UTF-8 text modes.</p></article>
+      <article><h3 data-en="File analysis" data-zh="文件分析">File analysis</h3><p data-en="Size, estimated type, 0x00/0xFF ratio, printable ratio, entropy and top bytes." data-zh="大小、推测类型、0x00/0xFF 占比、可打印字符占比、信息熵和最高频字节。">Size, estimated type, 0x00/0xFF ratio, printable ratio, entropy and top bytes.</p></article>
+      <article><h3 data-en="Structure analysis" data-zh="结构分析">Structure analysis</h3><p data-en="32 bundled JSON templates (PNG, ZIP, ELF, PE, MP4, SQLite…) plus custom templates." data-zh="内置 32 个 JSON 模板（PNG、ZIP、ELF、PE、MP4、SQLite……），支持自定义模板。">32 bundled JSON templates (PNG, ZIP, ELF, PE, MP4, SQLite…) plus custom templates.</p></article>
+      <article><h3 data-en="Multi-file & SAF" data-zh="多文件与 SAF">Multi-file &amp; SAF</h3><p data-en="Open several files via the Storage Access Framework, open by path, or from share targets." data-zh="通过 SAF 打开多个文件，也可按路径打开或从分享菜单打开。">Open several files via the Storage Access Framework, open by path, or from share targets.</p></article>
+      <article><h3 data-en="Material You" data-zh="Material You">Material You</h3><p data-en="Light / dark / adaptive, dynamic color, MaterialKolor palettes and an adaptive layout." data-zh="浅色 / 深色 / 自适应，动态取色，MaterialKolor 调色板，自适应布局。">Light / dark / adaptive, dynamic color, MaterialKolor palettes and an adaptive layout.</p></article>
+    </div>
+  </div>
+</section>
+
+<section id="download" class="section alt">
+  <div class="wrap">
+    <h2 data-en="Download" data-zh="下载">Download</h2>
+    <p data-en="Get the latest release from GitHub. Choose the APK for your device’s CPU." data-zh="前往 GitHub 获取最新版本，按设备的 CPU 架构选择对应 APK。">Get the latest release from GitHub. Choose the APK for your device’s CPU.</p>
+    <a class="btn primary" href="https://github.com/LQSYMichaelLuo/HexEditor/releases/latest" data-en="Open GitHub Releases" data-zh="打开 GitHub Releases">Open GitHub Releases</a>
+    <table>
+      <thead><tr><th>APK</th><th data-en="Best for" data-zh="适用设备">Best for</th></tr></thead>
+      <tbody>
+        <tr><td><code>HexEditor-arm64-v8a.apk</code></td><td data-en="Most phones (64-bit ARM)" data-zh="大多数手机（64 位 ARM）">Most phones (64-bit ARM)</td></tr>
+        <tr><td><code>HexEditor-armeabi-v7a.apk</code></td><td data-en="Older 32-bit ARM devices" data-zh="较旧的 32 位 ARM 设备">Older 32-bit ARM devices</td></tr>
+        <tr><td><code>HexEditor-x86_64.apk</code></td><td data-en="x86_64 emulators / devices" data-zh="x86_64 模拟器 / 设备">x86_64 emulators / devices</td></tr>
+        <tr><td><code>HexEditor-x86.apk</code></td><td data-en="x86 emulators / devices" data-zh="x86 模拟器 / 设备">x86 emulators / devices</td></tr>
+        <tr><td><code>HexEditor-universal.apk</code></td><td data-en="Any device (largest)" data-zh="任意设备（体积最大）">Any device (largest)</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="usage" class="section">
+  <div class="wrap cols">
+    <div>
+      <h2 data-en="How to use" data-zh="使用说明">How to use</h2>
+      <ol>
+        <li><span data-en="Open a file (SAF), create a new one, or open by path." data-zh="打开文件（SAF）、新建文件，或按路径打开。">Open a file (SAF), create a new one, or open by path.</span></li>
+        <li><span data-en="Tap a byte and type two hex digits (high nibble first)." data-zh="点击字节，输入两位十六进制数字（先高半字节）。">Tap a byte and type two hex digits (high nibble first).</span></li>
+        <li><span data-en="Touch and hold, then drag, to select a range." data-zh="长按并拖动选择一段范围。">Touch and hold, then drag, to select a range.</span></li>
+        <li><span data-en="Search, go to an address, undo / redo, save as, analyze or run structure analysis from the top bar." data-zh="顶栏可搜索、跳转地址、撤销/重做、另存为、分析或结构分析。">Search, go to an address, undo / redo, save as, analyze or run structure analysis from the top bar.</span></li>
+      </ol>
+    </div>
+    <div id="build">
+      <h2 data-en="Build from source" data-zh="从源码构建">Build from source</h2>
+      <pre><code>git clone https://github.com/LQSYMichaelLuo/HexEditor.git
+cd HexEditor
+./gradlew :app:assembleDebug</code></pre>
+      <p data-en="Requires JDK 17 and Android SDK platform 37.2 (compileSdk 37)." data-zh="需要 JDK 17 与 Android SDK Platform 37.2（compileSdk 37）。">Requires JDK 17 and Android SDK platform 37.2 (compileSdk 37).</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <span data-en="© 2025–2026 LQSYMichaelLuo · Apache License 2.0" data-zh="© 2025–2026 LQSYMichaelLuo · Apache License 2.0">© 2025–2026 LQSYMichaelLuo · Apache License 2.0</span>
+    <span><a href="https://github.com/LQSYMichaelLuo/HexEditor">GitHub</a> · <a href="../LICENSE">License</a> · <a href="../">README</a></span>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var params = new URLSearchParams(location.search);
+  var path = location.pathname;
+  var saved = null;
+  try { saved = localStorage.getItem('hex-lang'); } catch (e) {}
+  var initial = params.get('lang') || saved || (/\/zh\/?$/.test(path) ? 'zh' : null) ||
+    ((navigator.language || '').toLowerCase().indexOf('zh') === 0 ? 'zh' : 'en');
+  function apply(lang) {
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+    document.querySelectorAll('[data-en]').forEach(function (el) {
+      el.textContent = el.getAttribute(lang === 'zh' ? 'data-zh' : 'data-en');
+    });
+    document.querySelectorAll('.lang button').forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-lang') === lang);
+    });
+    document.title = lang === 'zh'
+      ? 'Hex Editor — 安卓 Material 3 十六进制编辑器'
+      : 'Hex Editor — Material 3 hex editor for Android';
+    try { localStorage.setItem('hex-lang', lang); } catch (e) {}
+  }
+  document.querySelectorAll('.lang button').forEach(function (b) {
+    b.addEventListener('click', function () { apply(b.getAttribute('data-lang')); });
+  });
+  apply(initial);
+})();
+</script>
+
+<script>
+(function () {
+  var mock = document.querySelector('.mock');
+  if (!mock) return;
+  // Full preview data: 4 rows of 16 bytes (a PNG file header).
+  var lines = [
+    [0x89,0x50,0x4E,0x47,0x0D,0x0A,0x1A,0x0A,0x00,0x00,0x00,0x0D,0x49,0x48,0x44,0x52],
+    [0x00,0x00,0x01,0x00,0x00,0x00,0x00,0xA1,0x08,0x06,0x00,0x00,0x00,0xFF,0xFF,0x00],
+    [0x00,0x00,0x00,0x00,0x00,0xFF,0xFF,0xFF,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x49],
+    [0x4E,0x44,0xAE,0x42,0x60,0x82,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00]
+  ];
+  var HL_ROW = 2, HL_COL = 7;
+  function hex(v){ return ('0' + v.toString(16).toUpperCase()).slice(-2); }
+  function ch(v){ return (v >= 32 && v <= 126) ? String.fromCharCode(v) : '.'; }
+  var cv = document.createElement('canvas'), cx = cv.getContext('2d');
+  function render() {
+    var cs = getComputedStyle(mock);
+    var fs = parseFloat(cs.fontSize) || 12;
+    var font = fs + 'px ui-monospace, Menlo, Consolas, monospace';
+    var rowcs = getComputedStyle(document.createElement('div')); // fallback
+    var w = mock.clientWidth;
+    // Measure real paddings from a rendered row if present.
+    var sample = mock.querySelector('.mock-row');
+    var hexPad = 20, offPad = 10, sidePad = 24;
+    if (sample) {
+      var scs = getComputedStyle(sample);
+      sidePad = parseFloat(scs.paddingLeft) + parseFloat(scs.paddingRight);
+      var hcs = getComputedStyle(sample.querySelector('.c-hex'));
+      hexPad = parseFloat(hcs.paddingLeft) + parseFloat(hcs.paddingRight) + 2;
+      offPad = parseFloat(getComputedStyle(sample.querySelector('.c-off')).paddingRight);
+    }
+    cx.font = font;
+    var offW = cx.measureText('00000').width + offPad;
+    var perByte = cx.measureText('FF ').width + cx.measureText('.').width;
+    var bytes = Math.floor((w - sidePad - offW - hexPad) / perByte);
+    bytes = Math.max(3, Math.min(16, bytes));
+    var html = '<div class="mock-row head"><span class="c-off">Offset</span><span class="c-hex">Hex</span><span class="c-asc">ASCII</span></div>';
+    lines.forEach(function (line, ri) {
+      var b = line.slice(0, bytes);
+      var hx = b.map(function (v, i) {
+        var h = hex(v);
+        return (ri === HL_ROW && i === HL_COL) ? '<em>' + h + '</em>' : h;
+      }).join(' ');
+      var asc = b.map(function (v, i) {
+        var c = ch(v);
+        return (ri === HL_ROW && i === HL_COL) ? '<u>' + c + '</u>' : c;
+      }).join('');
+      var off = ('00000' + (ri * 16).toString(16).toUpperCase()).slice(-5);
+      html += '<div class="mock-row' + (ri === HL_ROW ? ' sel' : '') + '"><span class="c-off">' + off + '</span><span class="c-hex">' + hx + '</span><span class="c-asc">' + asc + '</span></div>';
+    });
+    mock.innerHTML = html;
+  }
+  render();
+  var timer;
+  window.addEventListener('resize', function () {
+    clearTimeout(timer);
+    timer = setTimeout(render, 120);
+  });
+})();
+</script>
+
+</body>
+</html>

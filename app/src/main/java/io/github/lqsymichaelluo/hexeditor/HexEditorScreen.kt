@@ -1,6 +1,7 @@
 package io.github.lqsymichaelluo.hexeditor
 
 import android.annotation.SuppressLint
+import android.view.KeyEvent as AndroidKeyEvent
 import android.widget.ImageView
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -91,6 +92,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.github.lqsymichaelluo.hexeditor.structure.template.ManagedTemplate
@@ -99,6 +102,7 @@ import io.github.lqsymichaelluo.hexeditor.structure.ui.FileStructureSheet
 import io.github.lqsymichaelluo.hexeditor.structure.ui.TemplatePickerDialog
 import io.github.lqsymichaelluo.hexeditor.structure.ui.structureWarningText
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -127,6 +131,7 @@ fun HexEditorScreen(
     var analysisResult by remember { mutableStateOf<FileAnalysisResult?>(null) }
     var isAnalyzing by remember { mutableStateOf(false) }
     var showOpenPathDialog by rememberSaveable { mutableStateOf(false) }
+    val pasteRequestState = remember(editor) { mutableStateOf<PasteRequest?>(null) }
 
     val saveDocument = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream"),
@@ -179,6 +184,39 @@ fun HexEditorScreen(
         editor?.clearStructureAnalysis()
     }
 
+    val clipboardActions = editor?.let { rememberHexClipboardActions(it, pasteRequestState) }
+    val keyHandlerState = rememberUpdatedState<(AndroidKeyEvent) -> Boolean> { event ->
+        handleEditorKeyEvent(
+            event = event,
+            editor = editor,
+            viewModel = viewModel,
+            scope = scope,
+            saveDocument = { name -> saveDocument.launch(name) },
+            closeSearch = ::closeSearch,
+            closeGoTo = ::closeGoTo,
+            closeQuickSelect = ::closeQuickSelect,
+            clipboardActions = clipboardActions,
+            onStructure = {
+                if (showTemplatePicker) showTemplatePicker = false else {
+                    loadingTemplates = true
+                    showTemplatePicker = true
+                }
+            },
+            onAnalytics = {
+                if (analysisResult != null) analysisResult = null
+                else if (editor != null && !isAnalyzing) scope.launch {
+                    isAnalyzing = true
+                    try { analysisResult = editor.analyzeFile() } catch (_: Exception) { } finally { isAnalyzing = false }
+                }
+            }
+        )
+    }
+    val activity = context as? MainActivity
+    DisposableEffect(activity, editor) {
+        activity?.editorKeyHandler = { event -> keyHandlerState.value(event) }
+        onDispose { activity?.editorKeyHandler = null }
+    }
+
     BackHandler(
         enabled = drawerState.isOpen || drawerState.targetValue == DrawerValue.Open,
         onBack = ::closeDrawer
@@ -224,9 +262,11 @@ fun HexEditorScreen(
                     viewModel.prepareSave()?.let { name ->
                         viewModel.launchDocumentPicker(saving = true) { saveDocument.launch(name) }
                     }
+                    closeDrawer()
                 },
                 onSearch = {
                     if (editor?.searchBarShow == true) closeSearch() else editor?.openSearch()
+                    closeDrawer()
                 },
                 onAnalytics = {
                     if (editor != null && !isAnalyzing) {
@@ -240,16 +280,20 @@ fun HexEditorScreen(
                             }
                         }
                     }
+                    closeDrawer()
                 },
                 onStructure = {
                     loadingTemplates = true
                     showTemplatePicker = true
+                    closeDrawer()
                 },
                 onGoto = {
                     editor?.openGoTo()
+                    closeDrawer()
                 },
                 onQuickSelect = {
                     editor?.openQuickSelect()
+                    closeDrawer()
                 }
             )
         }
@@ -290,7 +334,11 @@ fun HexEditorScreen(
                 }
                 key(editor) {
                     if (editor != null) {
-                        HexEditor(editor, modifier = Modifier.imePadding())
+                        HexEditor(
+                            editor,
+                            modifier = Modifier.imePadding(),
+                            pasteRequestState = pasteRequestState
+                        )
                     } else if (!viewModel.openingDocument) {
                         EmptyEditor()
                     }
@@ -976,3 +1024,96 @@ data class TopBarAction(
     val onClick: () -> Unit,
     val iconRes: Int
 )
+
+private fun handleEditorKeyEvent(
+    event: AndroidKeyEvent,
+    editor: HexEditorState?,
+    viewModel: MainViewModel,
+    scope: CoroutineScope,
+    saveDocument: (String) -> Unit,
+    closeSearch: () -> Unit,
+    closeGoTo: () -> Unit,
+    closeQuickSelect: () -> Unit,
+    clipboardActions: HexClipboardActions?,
+    onStructure: () -> Unit,
+    onAnalytics: () -> Unit
+): Boolean {
+    if (event.action != AndroidKeyEvent.ACTION_DOWN || editor == null) return false
+
+    val ctrl = event.isCtrlPressed || event.isMetaPressed
+    val shift = event.isShiftPressed
+    val isClipboardShortcut = ctrl && event.keyCode in setOf(
+        AndroidKeyEvent.KEYCODE_C,
+        AndroidKeyEvent.KEYCODE_V,
+        AndroidKeyEvent.KEYCODE_X
+    )
+
+    if (isClipboardShortcut &&
+        (editor.searchBarShow || editor.goToBarShow || editor.quickSelectBarShow)
+    ) return false
+
+    val cursor = editor.cursor
+    val columns = editor.viewport?.let {
+        (it.lastByte - it.firstByte + 1).coerceAtLeast(1L).toInt().coerceIn(1, 32)
+    } ?: 16
+
+    return when {
+        event.keyCode == AndroidKeyEvent.KEYCODE_BACK -> false
+        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_S -> {
+            viewModel.prepareSave()?.let { name -> viewModel.launchDocumentPicker(saving = true) { saveDocument(name) } }
+            true
+        }
+        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_Z && shift -> { scope.launch { editor.redo() }; true }
+        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_Z -> { scope.launch { editor.undo() }; true }
+        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_Y -> { scope.launch { editor.redo() }; true }
+        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_F && editor.searchBarShow -> {
+            closeSearch()
+            true
+        }
+        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_F -> {
+            if (editor.searchBarShow) closeSearch() else editor.openSearch()
+            true
+        }
+        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_C -> { clipboardActions?.copy?.invoke(); true }
+        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_V -> { clipboardActions?.paste?.invoke(); true }
+        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_X -> false
+        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_G && editor.goToBarShow -> { closeGoTo(); true }
+        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_G -> { editor.openGoTo(); true }
+        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_Q && editor.quickSelectBarShow -> { closeQuickSelect(); true }
+        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_Q -> { editor.openQuickSelect(); true }
+        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_T -> { onStructure(); true }
+        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_I -> { onAnalytics(); true }
+        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_A -> {
+            if (editor.size > 0) { editor.select(0); editor.extendRange(editor.size - 1) }
+            true
+        }
+        cursor != null && event.keyCode in setOf(AndroidKeyEvent.KEYCODE_DPAD_LEFT, AndroidKeyEvent.KEYCODE_DPAD_RIGHT, AndroidKeyEvent.KEYCODE_DPAD_UP, AndroidKeyEvent.KEYCODE_DPAD_DOWN) -> {
+            val delta = when (event.keyCode) {
+                AndroidKeyEvent.KEYCODE_DPAD_LEFT -> -1L
+                AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> 1L
+                AndroidKeyEvent.KEYCODE_DPAD_UP -> -columns.toLong()
+                else -> columns.toLong()
+            }
+            val target = (cursor.offset + delta).coerceIn(0L, (editor.size - 1).coerceAtLeast(0L))
+            if (shift) editor.extendRange(target) else editor.select(target)
+            true
+        }
+        cursor != null && event.keyCode == AndroidKeyEvent.KEYCODE_DEL && editor.size > 0 -> {
+            val range = cursor.range
+            if (range.first != range.last) scope.launch { editor.deleteBytes(range.first..minOf(range.last, editor.size - 1)) }
+            else if (cursor.offset > 0) scope.launch { editor.deleteBytes(cursor.offset - 1..<cursor.offset) }
+            true
+        }
+        cursor != null && event.keyCode == AndroidKeyEvent.KEYCODE_FORWARD_DEL && editor.size > 0 -> {
+            val range = cursor.range
+            val target = if (range.first != range.last) range else cursor.offset..cursor.offset
+            if (target.first < editor.size) scope.launch { editor.deleteBytes(target.first..minOf(target.last, editor.size - 1)) }
+            true
+        }
+        !ctrl && !shift && !event.isAltPressed -> event.unicodeChar.toChar().uppercaseChar().digitToIntOrNull(16)?.let { digit ->
+            scope.launch { editor.typeDigit(digit) }
+            true
+        } ?: false
+        else -> false
+    }
+}

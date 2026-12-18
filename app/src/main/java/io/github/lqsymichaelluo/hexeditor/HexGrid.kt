@@ -371,6 +371,8 @@ private fun HexGridContent(
             totalRows = totalRows,
             rowHeight = viewport.rowHeightPx,
             onSeek = { seekToRow(it.row, it.offsetPx) },
+            columns = columns,
+            offsetDigits = offsetDigits,
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .padding(vertical = ScrollbarVerticalPadding)

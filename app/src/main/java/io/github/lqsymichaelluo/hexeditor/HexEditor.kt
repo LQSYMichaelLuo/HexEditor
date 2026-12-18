@@ -1,6 +1,5 @@
 package io.github.lqsymichaelluo.hexeditor
 
-import android.location.Address
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -74,7 +73,11 @@ internal fun formatHexOffset(value: Long, digits: Int): String =
     value.toString(16).uppercase().padStart(digits, '0')
 
 @Composable
-internal fun HexEditor(state: HexEditorState, modifier: Modifier = Modifier) {
+internal fun HexEditor(
+    state: HexEditorState,
+    modifier: Modifier = Modifier,
+    pasteRequestState: androidx.compose.runtime.MutableState<PasteRequest?>? = null
+) {
     val windowSize = currentWindowAdaptiveInfoV2().windowSizeClass
     val request = state.searchRequest
     LaunchedEffect(state, request) {
@@ -119,6 +122,7 @@ internal fun HexEditor(state: HexEditorState, modifier: Modifier = Modifier) {
                 }
                 EditorPanel(
                     state = state,
+                    pasteRequestState = pasteRequestState,
                     compact = false,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -146,6 +150,7 @@ internal fun HexEditor(state: HexEditorState, modifier: Modifier = Modifier) {
             if (!keyboardVisible) {
                 EditorPanel(
                     state = state,
+                    pasteRequestState = pasteRequestState,
                     compact = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -157,7 +162,12 @@ internal fun HexEditor(state: HexEditorState, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun EditorPanel(state: HexEditorState, compact: Boolean, modifier: Modifier = Modifier) {
+private fun EditorPanel(
+    state: HexEditorState,
+    compact: Boolean,
+    modifier: Modifier = Modifier,
+    pasteRequestState: androidx.compose.runtime.MutableState<PasteRequest?>? = null
+) {
     val scheme = MaterialTheme.colorScheme
     Surface(modifier, color = scheme.surfaceContainerHigh) {
         Column(
@@ -185,7 +195,7 @@ private fun EditorPanel(state: HexEditorState, compact: Boolean, modifier: Modif
                     Text(stringResource(R.string.retry_read))
                 }
             }
-            HexClipboardToolbar(state)
+            HexClipboardToolbar(state, pasteRequestState)
             HexKeypad(state.canType(), state::typeDigit)
         }
     }

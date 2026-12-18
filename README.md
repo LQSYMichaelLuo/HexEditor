@@ -1,59 +1,83 @@
+<div align="center">
+
+<img src="docs/icon.png" width="112" alt="Hex Editor icon" />
+
 # Hex Editor
 
-**A modern Material Design 3 Hex Editor for Android**, built entirely with **Jetpack Compose**.
+**A modern Material 3 hex editor for Android, built entirely with Jetpack Compose.**
+
+[English](README.md) · [简体中文](README.zh-CN.md) · [Release page](https://lqsymichaelluo.github.io/HexEditor/)
 
 [![Platform](https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white)](https://www.android.com)
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.x-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.5-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
 [![minSdk](https://img.shields.io/badge/minSdk-25-orange)](https://developer.android.com)
+[![Version](https://img.shields.io/badge/version-1.0.3-informational)](https://github.com/LQSYMichaelLuo/HexEditor/releases)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![GitHub stars](https://img.shields.io/github/stars/LQSYMichaelLuo/HexEditor?style=social)](https://github.com/LQSYMichaelLuo/HexEditor)
 
-> A lightweight, smooth, fully Material You styled hexadecimal editor for Android.
+</div>
 
 ---
 
 ## ✨ Features
 
-- **Classic Hex View** — Offset + Hex + ASCII layout
-- **In-place Editing** — Tap any byte and type hex digits (high / low nibble)
-- **Multi-file Support** — Open multiple files and switch via the navigation drawer
-- **Search** — Find bytes in Hex / Binary / Octal / Decimal / Text mode
-- **Go to Offset** — Jump directly to any address
-- **File Analysis** — Quick statistics of the current document (size, type detection, zero/0xFF count, ASCII ratio, entropy, top bytes, etc.)
-- **Undo / Redo** — Multi-step operation history
-- **Clipboard** — Copy & paste byte sequences
-- **File Growth** — Writing past the end automatically expands the file
-- **Adaptive Layout**
-  - Phone: Hex grid on top, editor panel at the bottom
-  - Tablet / large screen: Side-by-side layout
-- **Fast Scroller** — Drag the scrollbar with live offset preview
-- **Open / Create / Save As** — Full Storage Access Framework (SAF) support
-- **Theme Options**
-  - Light / Dark / Follow system
-  - Dynamic Color (Material You)
-  - Multiple palette styles (via MaterialKolor)
-- **Material 3 Expressive** — Modern components and motion
+### Editing
+- **Classic hex view** — offset, hex bytes and ASCII side by side
+- **In-place editing** — tap a byte and type hex digits (high nibble, then low nibble)
+- **Insert / delete** — grow a file automatically when writing past its end, or remove selected bytes
+- **Undo / redo** — multi-step history per document
+- **Clipboard** — copy and paste byte sequences as hex or UTF-8 text, with overwrite / append preview (up to 64 KiB at a time)
+- **Quick select** — jump and select any address range by typing start and end offsets
+
+### Search & navigation
+- **Search** — Hex (with `?` wildcards), Binary, Octal, Decimal and UTF-8 text modes
+- **Go to offset** — jump to any address in decimal or hex
+- **Fast scroller** — drag the scrollbar with a live offset preview
+
+### File analysis
+- **Analysis report** — file size, estimated type, `0x00` / `0xFF` ratio, printable-character ratio, entropy, most frequent byte
+- **Structure analysis** — parse the file with JSON templates and browse it as an expandable field tree; selecting a node highlights the matching bytes
+- **32 built-in templates** — PNG, JPEG, GIF, BMP, TIFF, PSD, MP4, RIFF (WAV/AVI), Ogg, FLAC, MIDI, ZIP/ZIP64, 7z, GZIP, TAR, ELF, PE, Mach-O, DEX, WebAssembly, SQLite, PCAP, OpenType, PDF, AIFF, AU, ICO, NES, Android sparse and more
+- **Template manager** — create, edit, import, export and restore templates (JSON, see the in-app manual)
+
+### Files & system
+- **Multiple files** — open several files at once and switch between them from the navigation drawer
+- **Storage Access Framework** — open, create and save-as through SAF
+- **Open from path** — open `/storage/...` paths directly; files in restricted folders such as `Android/data` need [Shizuku](https://shizuku.rikka.app/) or "All files access"
+- **Share targets** — opens files sent from other apps with *Open with* and *Share*
+
+### Look & feel
+- **Adaptive layout** — hex grid on top with an editing panel below on phones; side-by-side on tablets and large screens
+- **Theming** — light / dark / adaptive, Material You dynamic color, or MaterialKolor palettes with a custom seed color
+- **Editor options** — font size and character display range
+- **Localization** — English, Simplified Chinese, Traditional Chinese (HK / MO / TW)
+- **Haptics** — tactile feedback while editing
 
 ---
 
 ## 📥 Download
 
-You can download the latest pre-built APKs here:
+Get the latest APK from **[GitHub Releases](https://github.com/LQSYMichaelLuo/HexEditor/releases)** — recommended.
 
-- **[GitHub Releases](https://github.com/LQSYMichaelLuo/HexEditor/releases)** (recommended)
+Each release ships five APKs; pick the one that fits your device:
 
-Direct APK links from the repository:
+| File | Best for |
+|------|----------|
+| `HexEditor-arm64-v8a.apk` | Most phones (64-bit ARM) |
+| `HexEditor-armeabi-v7a.apk` | Older 32-bit ARM devices |
+| `HexEditor-x86_64.apk` | x86_64 emulators / devices |
+| `HexEditor-x86.apk` | x86 emulators / devices |
+| `HexEditor-universal.apk` | Any device — largest file |
 
-- [Debug APK](https://github.com/LQSYMichaelLuo/HexEditor/raw/master/app/debug/app-debug.apk)
-- [Release APK](https://github.com/LQSYMichaelLuo/HexEditor/raw/master/app/release/app-release.apk)
+> Prebuilt APKs are also kept in the repository under `app/release/`.
 
 ---
 
 ## 📋 Requirements
 
 - Android 7.1 (API 25) or higher
-- Android Studio Ladybug / Meerkat or newer (recommended)
+- To build: JDK 17, Android SDK with API 37 (platform 37.2), Android Studio Ladybug / Meerkat or newer
 
 ---
 
@@ -65,103 +89,92 @@ cd HexEditor
 ./gradlew :app:assembleDebug
 ```
 
-Or simply open the project in Android Studio and click **Run**.
+The debug APK is written to `app/build/outputs/apk/debug/`.
+
+Or open the project in Android Studio and press **Run**.
+
+Release builds can be created with `./gradlew :app:assembleRelease` (add your signing config).
+Pushing a tag like `v1.0.3` triggers the [Release workflow](.github/workflows/release.yml), which builds and signs all ABI APKs and publishes a GitHub Release.
 
 ---
 
 ## 🛠 Tech Stack
 
-| Component              | Technology                                      |
-|------------------------|-------------------------------------------------|
-| Language               | Kotlin                                          |
-| UI                     | Jetpack Compose + Material 3                    |
-| Architecture           | Single Activity + Navigation Compose + ViewModel|
-| File Access            | Storage Access Framework (SAF)                  |
-| Min SDK / Target SDK   | 25 / 37                                         |
-| Theming                | MaterialKolor (dynamic color & palette styles)  |
-| Adaptive UI            | Compose Adaptive                                |
+| Component            | Technology |
+|----------------------|------------|
+| Language             | Kotlin 2.5 |
+| UI                   | Jetpack Compose + Material 3 (BOM 2026.12) |
+| Architecture         | Single Activity + Navigation Compose + ViewModel |
+| File access          | Storage Access Framework, `lint-file`, Shizuku |
+| Min / Target / Compile SDK | 25 / 37 / 37.2 |
+| Theming              | MaterialKolor (Material 3) |
+| Adaptive UI          | Compose Adaptive (`ListDetailPaneScaffold`) |
+| Templates & parsing  | Gson + custom JSON template parser |
+| Build                | AGP 9.5, Gradle wrapper |
 
 ---
 
 ## 📁 Project Structure
 
 ```
-app/src/main/java/io/github/lqsymichaelluo/hexeditor/
-├── MainActivity.kt              # Entry point
-├── MainApplication.kt
-├── MainViewModel.kt             # Central state & document management
-├── MainNavGraph.kt / NavGraph.kt
-├── HomeScreen.kt                # Open / New file
-├── HexEditorScreen.kt           # Main editor + drawer + top bar
-├── HexEditor.kt                 # Core hex editor composable
-├── HexEditorState.kt            # Per-document editor state
-├── HexGrid.kt / HexGridRows.kt  # Hex grid rendering
-├── HexScrollbar.kt              # Fast scroller
-├── HexSearchPanel.kt            # Search UI
-├── HexClipboardToolbar.kt
-├── ByteDocument.kt              # Document model (efficient edit / insert / delete)
-├── ByteSearch.kt                # Search engine (Hex/Bin/Oct/Dec/Text)
-├── ByteClipboard.kt
-├── SafByteSource.kt             # SAF-backed byte source
-├── CacheManager.kt
-├── Prefs.kt / AppFlags.kt / ThemeMode.kt
-├── SettingsScreen.kt
-├── AcknowledgmentsScreen.kt
-└── ui/theme/                    # Color, Type, Theme
+app/src/main/
+├── java/io/github/lqsymichaelluo/hexeditor/
+│   ├── MainActivity.kt            # Entry point
+│   ├── MainViewModel.kt           # Document management & state
+│   ├── HomeScreen.kt              # Open / new file
+│   ├── HexEditorScreen.kt         # Editor, top bar, drawer
+│   ├── HexEditor.kt               # Core editor composable
+│   ├── HexGrid.kt                 # Hex / ASCII grid rendering
+│   ├── HexScrollbar.kt            # Fast scroller
+│   ├── HexSearchPanel.kt          # Search panel
+│   ├── HexSelectorPanel.kt        # Quick select by address
+│   ├── HexClipboardToolbar.kt     # Copy / paste / delete toolbar
+│   ├── ByteDocument.kt            # Document model (edit / insert / delete)
+│   ├── ByteSearch.kt              # Search engine
+│   ├── SafByteSource.kt           # SAF-backed byte source
+│   ├── ShizukuManager.kt          # Shizuku integration
+│   ├── SettingsScreen.kt          # Settings
+│   ├── TemplateManagerScreen.kt   # Template manager
+│   └── structure/                 # Structure analysis engine + UI
+│       ├── model/  parser/  template/  ui/
+├── assets/templates/              # 32 bundled JSON templates
+└── res/                           # Strings (en / zh-*), icons, themes
 ```
 
 ---
 
 ## 📖 Usage
 
-1. Launch the app.
-2. Tap **Open File** to open an existing file, or **New File** to create a blank one.
-3. Tap any byte in the hex view to select it.
-4. Type hex digits (first digit = high nibble, second = low nibble).
-5. Use the top bar for:
-  - **Search**
-  - **Go to Offset**
-  - **Undo / Redo**
-  - **Save As**
-  - **File Analysis**
-6. Open the navigation drawer to manage multiple open files.
+1. Launch the app and choose **Open file** (SAF), **New file**, or **Open from path**.
+2. Tap a byte to select it; type two hex digits to set it (first digit = high nibble).
+3. Touch and hold, then drag, to select a range.
+4. Use the top bar for **Search**, **Go to address**, **Undo / Redo**, **Save as**, **Analysis** and **Structure analysis**.
+5. Open the navigation drawer to switch between or close open files.
+6. To paste or delete, select bytes and use the clipboard toolbar.
 
 ---
 
 ## ⚙️ Settings
 
-- **Theme Mode** — Light / Dark / Follow system
-- **Dynamic Color** — Use Material You colors from the wallpaper
-- **Palette Style** — Multiple MaterialKolor styles when dynamic color is off
-- **Clean Cache** — Clear temporary files used by the editor
+- **Theme mode** — Light / Dark / Adaptive
+- **Dynamic color** — use Material You colors from the wallpaper
+- **Theme color & palette style** — when dynamic color is off, pick a seed color and a MaterialKolor style
+- **Editor config** — font size and the hex-to-ASCII display range
+- **Template manager** — manage structure analysis templates
+- **Clean cache** — remove temporary files used by the editor
 
 ---
 
 ## 📄 License
 
+Licensed under the [Apache License 2.0](LICENSE).
+
 ```
 Copyright 2025-2026 LQSYMichaelLuo
-
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
-
-    http://www.apache.org/licenses/LICENSE-2.0
-
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
 ```
 
 ---
 
 ## 👤 Author
 
-**LQSYMichaelLuo**  
-GitHub: [https://github.com/LQSYMichaelLuo](https://github.com/LQSYMichaelLuo)
-
----
-
-*A Material Hex Editor.*
+**LQSYMichaelLuo** — [GitHub](https://github.com/LQSYMichaelLuo)

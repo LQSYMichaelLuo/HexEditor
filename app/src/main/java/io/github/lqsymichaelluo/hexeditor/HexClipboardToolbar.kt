@@ -48,20 +48,27 @@ import kotlinx.coroutines.launch
 import java.io.IOException
 import kotlin.time.Duration.Companion.milliseconds
 
-private class PasteRequest(val offset: Long, val text: String)
+internal class PasteRequest(val offset: Long, val text: String)
 private class DeleteRequest(val range: LongRange)
 private class ClipboardFeedback(val text: String, val isError: Boolean = false)
 
 @SuppressLint("LocalContextGetResourceValueCall")
 @Composable
-internal fun HexClipboardToolbar(state: HexEditorState) {
+internal fun HexClipboardToolbar(
+    state: HexEditorState,
+    pasteRequestState: androidx.compose.runtime.MutableState<PasteRequest?>? = null
+) {
     val context = LocalContext.current
     val clipboard = remember(context) {
         context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     }
     val haptic = rememberEditorHaptics()
     val scope = rememberCoroutineScope()
-    var pasteRequest by remember(state) { mutableStateOf<PasteRequest?>(null) }
+    var localPasteRequest by remember(state) { mutableStateOf<PasteRequest?>(null) }
+    val pasteRequest = pasteRequestState?.value ?: localPasteRequest
+    fun updatePasteRequest(request: PasteRequest?) {
+        if (pasteRequestState != null) pasteRequestState.value = request else localPasteRequest = request
+    }
     var deleteRequest by remember(state) { mutableStateOf<DeleteRequest?>(null) }
     var feedback by remember(state) { mutableStateOf<ClipboardFeedback?>(null) }
     var working by remember(state) { mutableStateOf(false) }
@@ -149,7 +156,7 @@ internal fun HexClipboardToolbar(state: HexEditorState) {
                             if (clip.isFailure) R.string.clipboard_unavailable else R.string.clipboard_empty
                         feedback = ClipboardFeedback(context.getString(message), isError = true)
                     } else {
-                        pasteRequest = PasteRequest(offset, text)
+                        updatePasteRequest(PasteRequest(offset, text))
                     }
                 },
                 enabled = pasteOffset != null && !working,
@@ -225,7 +232,7 @@ internal fun HexClipboardToolbar(state: HexEditorState) {
             request = request,
             documentSize = state.size,
             working = working,
-            onDismiss = { pasteRequest = null },
+            onDismiss = { updatePasteRequest(null) },
             onApply = { bytes ->
                 working = true
                 scope.launch {
@@ -249,7 +256,7 @@ internal fun HexClipboardToolbar(state: HexEditorState) {
                         )
                     } finally {
                         working = false
-                        pasteRequest = null
+                        updatePasteRequest(null)
                     }
                 }
             }
@@ -281,6 +288,50 @@ internal fun HexClipboardToolbar(state: HexEditorState) {
                     }
                 }
             }
+        )
+    }
+}
+
+internal class HexClipboardActions(
+    val copy: () -> Unit,
+    val paste: () -> Unit,
+    val pasteRequest: androidx.compose.runtime.MutableState<PasteRequest?>
+)
+
+@Composable
+internal fun rememberHexClipboardActions(
+    state: HexEditorState,
+    pasteRequest: androidx.compose.runtime.MutableState<PasteRequest?>
+): HexClipboardActions {
+    val context = LocalContext.current
+    val clipboard = remember(context) {
+        context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    }
+    val scope = rememberCoroutineScope()
+    val latestState by androidx.compose.runtime.rememberUpdatedState(state)
+
+    return remember(state, clipboard, scope, pasteRequest) {
+        HexClipboardActions(
+            copy = {
+                val selected = latestState.copyRange ?: return@HexClipboardActions
+                val count = selected.last - selected.first + 1
+                if (count <= MAX_CLIPBOARD_BYTES) scope.launch {
+                    runCatching { latestState.copyBytes(selected) }.onSuccess { hex ->
+                        runCatching {
+                            clipboard.setPrimaryClip(ClipData.newPlainText("Hex", hex))
+                        }
+                    }
+                }
+            },
+            paste = {
+                val offset = latestState.pasteOffset ?: return@HexClipboardActions
+                val text = runCatching {
+                    clipboard.primaryClip?.takeIf { it.itemCount > 0 }
+                        ?.getItemAt(0)?.coerceToText(context)?.toString()
+                }.getOrNull() ?: return@HexClipboardActions
+                pasteRequest.value = PasteRequest(offset, text)
+            },
+            pasteRequest = pasteRequest
         )
     }
 }

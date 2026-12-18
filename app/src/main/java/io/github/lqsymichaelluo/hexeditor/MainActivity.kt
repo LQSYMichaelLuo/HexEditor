@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -15,6 +16,10 @@ import io.github.lumkit.io.data.IoModel
 import io.github.lumkit.io.data.LintFileConfig
 
 class MainActivity : AppCompatActivity() {
+    internal var editorKeyHandler: ((KeyEvent) -> Boolean)? = null
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        return editorKeyHandler?.invoke(event) == true || super.dispatchKeyEvent(event)
+    }
 
     private val viewModel: MainViewModel by viewModels()
 

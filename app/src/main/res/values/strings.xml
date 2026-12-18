@@ -12,7 +12,7 @@
     <string name="open_fail">Could not open the file.</string>
     <string name="open_invalid_uri">No supported file was provided.</string>
     <string name="open_by_path">Open from path</string>
-    <string name="open_path_hint">Enter a file path or file:// URI. Files in Android/data and other restricted folders require Shizuku. Example: /storage/emulated/0/Android/data/&lt;package&gt;/files/demo.bin</string>
+    <string name="open_path_hint">Enter a file path or file://URI. Files in Android/data and other restricted folders require Shizuku. Example: /storage/emulated/0/Android/data/&lt;package&gt;/files/demo.bin</string>
     <string name="open_invalid_path">Invalid file path.</string>
     <string name="open_shizuku_unavailable">This file requires Shizuku, but Shizuku is not running. Start Shizuku and try again.</string>
     <string name="open_storage_access_required">Grant \"All files access\" to this app, then try again.</string>
@@ -209,4 +209,22 @@
     <string name="app_language_tip">Choose a language and apply to app.</string>
     <string name="intent_tip">Open in Hex Editor</string>
     <string name="open_file_confirm">Open</string>
+    <string name="keyboard_shortcuts_title">Keyboard shortcuts</string>
+    <string name="keyboard_shortcuts_summary">View available editor shortcuts</string>
+    <string name="shortcut_hex_input">Enter hexadecimal digit</string>
+    <string name="shortcut_move_cursor">Move cursor by byte or row</string>
+    <string name="shortcut_extend_selection">Extend selection</string>
+    <string name="shortcut_select_all">Select entire file</string>
+    <string name="shortcut_backspace">Delete previous byte or selected range</string>
+    <string name="shortcut_delete">Delete current byte or selected range</string>
+    <string name="shortcut_undo">Undo</string>
+    <string name="shortcut_redo">Redo</string>
+    <string name="shortcut_save_as">Save as</string>
+    <string name="shortcut_search">Toggle search</string>
+    <string name="shortcut_copy">Copy selected bytes as hexadecimal text</string>
+    <string name="shortcut_paste">Paste and preview clipboard content</string>
+    <string name="shortcut_goto">Toggle go to address</string>
+    <string name="shortcut_quick_select">Toggle quick selection</string>
+    <string name="shortcut_structure">Open structure analysis</string>
+    <string name="shortcut_statistics">Open file statistics</string>
 </resources>

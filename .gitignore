@@ -1,15 +1,28 @@
+# Gradle / build outputs
+.gradle/
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+.kotlin/
+
+# IDE
 *.iml
-.gradle
-/local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
-.DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
+.idea/caches/
+.idea/libraries/
+.idea/modules.xml
+.idea/workspace.xml
+.idea/navEditor.xml
+.idea/assetWizardSettings.xml
+
+# Local configuration
 local.properties
+.DS_Store
+
+# Signing material — never commit
+*.jks
+*.keystore
+keystore.properties
+
+# Prebuilt binaries — F-Droid builds from source; APKs live in GitHub Releases
+app/release/

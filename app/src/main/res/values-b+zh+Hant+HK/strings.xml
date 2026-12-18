@@ -13,7 +13,7 @@
     <string name="open_fail">無法打開檔案。</string>
     <string name="open_invalid_uri">沒有收到可打開的檔案。</string>
     <string name="open_by_path">依路徑打開</string>
-    <string name="open_path_hint">輸入檔案路徑或 file:// URI。Android/data 等受限目錄中的檔案需要 Shizuku。範例：/storage/emulated/0/Android/data/套件名/files/demo.bin</string>
+    <string name="open_path_hint">輸入檔案路徑或file://URI。Android/data等受限目錄中的檔案需要Shizuku。範例：/storage/emulated/0/Android/data/套件名/files/demo.bin</string>
     <string name="open_invalid_path">無效的檔案路徑。</string>
     <string name="open_shizuku_unavailable">打開此檔案需要 Shizuku，但 Shizuku 未執行。請先啟動 Shizuku 再重試。</string>
     <string name="open_storage_access_required">請為 HexEditor 授予「所有檔案存取」權限，然後重試。</string>
@@ -210,4 +210,22 @@
     <string name="app_language_tip">選擇一門語言並應用到應用程式中。</string>
     <string name="intent_tip">使用 HexEditor 打開</string>
     <string name="open_file_confirm">打開</string>
+    <string name="keyboard_shortcuts_title">快捷鍵說明</string>
+    <string name="keyboard_shortcuts_summary">查看編輯器可用快捷鍵</string>
+    <string name="shortcut_hex_input">輸入十六進位數字</string>
+    <string name="shortcut_move_cursor">按位元組或行移動游標</string>
+    <string name="shortcut_extend_selection">延伸選取範圍</string>
+    <string name="shortcut_select_all">選取整個檔案</string>
+    <string name="shortcut_backspace">刪除前一個位元組或選取範圍</string>
+    <string name="shortcut_delete">刪除目前位元組或選取範圍</string>
+    <string name="shortcut_undo">復原</string>
+    <string name="shortcut_redo">重做</string>
+    <string name="shortcut_save_as">另存新檔</string>
+    <string name="shortcut_search">切換搜尋列</string>
+    <string name="shortcut_copy">將選取位元組複製為十六進位文字</string>
+    <string name="shortcut_paste">貼上並預覽剪貼簿內容</string>
+    <string name="shortcut_goto">切換位址跳轉列</string>
+    <string name="shortcut_quick_select">切換快速選取列</string>
+    <string name="shortcut_structure">開啟結構分析</string>
+    <string name="shortcut_statistics">開啟檔案統計</string>
 </resources>

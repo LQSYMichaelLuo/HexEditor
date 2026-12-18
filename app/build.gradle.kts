@@ -15,8 +15,8 @@ android {
         applicationId = "io.github.lqsymichaelluo.hexeditor"
         minSdk = 25
         targetSdk = 37
-        versionCode = 7
-        versionName = "1.0.3"
+        versionCode = 8
+        versionName = "1.0.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -29,7 +29,6 @@ android {
         }
         release {
             isMinifyEnabled = true
-            versionNameSuffix = "-release"
             isShrinkResources = true
             optimization {
                 enable = false
@@ -82,10 +81,8 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.ui)
     implementation(libs.androidx.ui.graphics)
-    implementation(libs.material3)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
-    implementation(libs.androidx.compose.adaptive)
     testImplementation(libs.junit)
     implementation(libs.materialkolor.material.kolor.material3)
     implementation(libs.gson) {
