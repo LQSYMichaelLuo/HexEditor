@@ -1052,6 +1052,15 @@ private fun handleEditorKeyEvent(
         (editor.searchBarShow || editor.goToBarShow || editor.quickSelectBarShow)
     ) return false
 
+    val isInputPanelOpen =
+        editor.searchBarShow || editor.goToBarShow || editor.quickSelectBarShow
+    val isInputPanelShortcut = ctrl && event.keyCode in setOf(
+        AndroidKeyEvent.KEYCODE_F,
+        AndroidKeyEvent.KEYCODE_G,
+        AndroidKeyEvent.KEYCODE_Q
+    )
+    if (isInputPanelOpen && !isInputPanelShortcut) return false
+
     val cursor = editor.cursor
     val columns = editor.viewport?.let {
         (it.lastByte - it.firstByte + 1).coerceAtLeast(1L).toInt().coerceIn(1, 32)
