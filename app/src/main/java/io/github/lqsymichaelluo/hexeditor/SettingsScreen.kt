@@ -13,8 +13,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,7 +48,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.RippleConfiguration
 import androidx.compose.material3.Slider
-import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -190,6 +192,7 @@ fun SettingsScreen(
                                     Slider(
                                         state = sliderState,
                                         onValueChange = {
+                                            haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
                                             viewModel.toggleFontSize(it.roundToInt())
                                             sliderState.value = it
                                         },
@@ -228,12 +231,16 @@ fun SettingsScreen(
                                             (AppFlags.startShowByte.intValue and 0xFF).toString(
                                                 16
                                             ).padStart(2, '0').uppercase()
-                                        }(${AppFlags.startShowByte.intValue.toChar()})",
+                                        }(${
+                                            if (AppFlags.showControlChar.value) AppFlags.startShowByte.intValue.toByte()
+                                                .toAsciiDisplay() else AppFlags.startShowByte.intValue.toChar()
+                                        })",
                                         maxLines = 1
                                     )
                                     RangeSlider(
                                         state = state,
                                         onValueChange = {
+                                            haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
                                             viewModel.toggleStartShowByte(it.start.roundToInt())
                                             viewModel.toggleStopShowByte(it.endInclusive.roundToInt())
                                             state.startValue = it.start
@@ -246,10 +253,34 @@ fun SettingsScreen(
                                             (AppFlags.stopShowByte.intValue and 0xFF).toString(
                                                 16
                                             ).padStart(2, '0').uppercase()
-                                        }(${AppFlags.stopShowByte.intValue.toChar()})"
+                                        }(${
+                                            if (AppFlags.showControlChar.value) AppFlags.stopShowByte.intValue.toByte()
+                                                .toAsciiDisplay() else AppFlags.stopShowByte.intValue.toChar()
+                                        })"
                                     )
                                 }
                             }
+                        )
+                    },
+                    {
+                        MaterialListItem(
+                            title = stringResource(R.string.show_control_char),
+                            subtitle = stringResource(R.string.show_control_char_tip),
+                            trailingContent = {
+                                Switch(
+                                    checked = AppFlags.showControlChar.value,
+                                    onCheckedChange = {
+                                        haptics.performHapticFeedback(
+                                            HapticFeedbackType.Confirm
+                                        )
+                                        viewModel.toggleShowControlChar(it)
+                                    }
+                                )
+                            },
+                            onClick = {
+                                viewModel.toggleShowControlChar(!AppFlags.showControlChar.value)
+                            },
+                            longClickEqualToClick = true
                         )
                     },
                     {
@@ -571,14 +602,17 @@ private val KEYBOARD_SHORTCUTS = listOf(
     ShortcutItem(R.string.shortcut_delete, listOf("Delete")),
     ShortcutItem(R.string.shortcut_undo, listOf("Ctrl", "Z")),
     ShortcutItem(R.string.shortcut_redo, listOf("Ctrl", "Y")),
+    ShortcutItem(R.string.insert_behind, listOf("Ctrl", "I")),
+    ShortcutItem(R.string.insert_front, listOf("Ctrl", "Shift", "I")),
     ShortcutItem(R.string.shortcut_save_as, listOf("Ctrl", "S")),
+    ShortcutItem(R.string.shortcut_zero_fill, listOf("Ctrl", "0")),
     ShortcutItem(R.string.shortcut_search, listOf("Ctrl", "F")),
     ShortcutItem(R.string.shortcut_copy, listOf("Ctrl", "C")),
     ShortcutItem(R.string.shortcut_paste, listOf("Ctrl", "V")),
     ShortcutItem(R.string.shortcut_goto, listOf("Ctrl", "G")),
     ShortcutItem(R.string.shortcut_quick_select, listOf("Ctrl", "Q")),
     ShortcutItem(R.string.shortcut_structure, listOf("Ctrl", "T")),
-    ShortcutItem(R.string.shortcut_statistics, listOf("Ctrl", "I"))
+    ShortcutItem(R.string.shortcut_statistics, listOf("Ctrl", "R"))
 )
 
 @Composable
@@ -586,14 +620,17 @@ private fun ShortcutRow(item: ShortcutItem) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(
             text = stringResource(item.desc),
             modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.bodyMedium
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            modifier = Modifier.padding(horizontal = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
             item.keys.forEach { KeyChip(it) }
         }
     }
@@ -601,11 +638,28 @@ private fun ShortcutRow(item: ShortcutItem) {
 
 @Composable
 private fun KeyChip(key: String) {
-    SuggestionChip(
-        onClick = {},
-        label = { Text(key, style = MaterialTheme.typography.labelMedium) },
-        contentPadding = PaddingValues(horizontal = 10.dp)
-    )
+    val haptic = LocalHapticFeedback.current
+    Surface(
+        shape = RoundedCornerShape(6.dp),
+        color = Color.Transparent,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier
+            .clip(
+                RoundedCornerShape(6.dp)
+            )
+            .clickable(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                }
+            )
+    ) {
+        Text(
+            text = key,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
 }
 
 @Composable

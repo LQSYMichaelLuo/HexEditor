@@ -200,6 +200,12 @@ internal class HexEditorState(private val document: ByteDocument) {
         document.readBytes(range.first, count.toInt()).toClipboardHex()
     }
 
+    suspend fun copyByteArray(range: LongRange): ByteArray = withContext(Dispatchers.IO) {
+        val count = range.last - range.first + 1
+        require(count in 1L..MAX_CLIPBOARD_BYTES.toLong())
+        document.readBytes(range.first, count.toInt())
+    }
+
     suspend fun pasteBytes(start: Long, bytes: ByteArray) {
         require(bytes.size in 1..MAX_CLIPBOARD_BYTES)
         val oldSize = size
@@ -359,7 +365,10 @@ internal class HexEditorState(private val document: ByteDocument) {
     }
 
     fun openQuickSelect() {
+        val range = copyRange
         quickSelectBarShow = true
+        quickSelectStart = range?.first?.toString(16)?.uppercase().orEmpty()
+        quickSelectEnd = range?.last?.toString(16)?.uppercase().orEmpty()
         closeSearch()
         closeGoTo()
     }

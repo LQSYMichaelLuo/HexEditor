@@ -124,7 +124,7 @@ internal fun HexGrid(state: HexEditorState, compact: Boolean, modifier: Modifier
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val fontSize = AppFlags.fontSize.intValue.sp
- 
+
     val startShowByte = AppFlags.startShowByte.intValue
     val stopShowByte = AppFlags.stopShowByte.intValue
     val asciiLabels = remember(startShowByte, stopShowByte) {
@@ -134,9 +134,11 @@ internal fun HexGrid(state: HexEditorState, compact: Boolean, modifier: Modifier
     val metrics = remember(textMeasurer, density, style) {
         computeMetrics(textMeasurer, density, style)
     }
-    BoxWithConstraints(modifier
-        .background(background, shape)
-        .clipToBounds()) {
+    BoxWithConstraints(
+        modifier
+            .background(background, shape)
+            .clipToBounds()
+    ) {
         val contentWidth = maxWidth - GutterWidth - ScrollerWidth
         val columnWidth = metrics.hexCellWidth + metrics.asciiCellMinWidth
         val rowHeightPx = with(density) { metrics.rowHeight.roundToPx().coerceAtLeast(1) }
@@ -264,7 +266,7 @@ private fun HexGridContent(
                 val rows = measured ?: (initialRow..initialRow)
                 val first = rowOffset(rows.first, 0, columns)
                 val last = rowOffset(rows.last, columns - 1, columns)
-                if (measured != null) state.viewport = HexViewport(first, last)
+                if (measured != null) state.viewport = HexViewport(first, last, columns)
 
                 val visible = if (first < state.originalSize) {
                     (first / PAGE_BYTES)..(minOf(last, state.originalSize - 1) / PAGE_BYTES)
@@ -289,6 +291,19 @@ private fun HexGridContent(
                     if (visible == null || row !in visible) seekToRow(row, 0)
                     if (match != null) state.finishSearchJump()
                 }
+                val selectionEnd = state.cursor?.range?.last
+                if (!dragging && match == null && selectionEnd != null) {
+                    val endRow = selectionEnd / columns
+                    val visible = list.measuredRows()
+                    if (visible != null && endRow < totalRows - 1) {
+                        val rowsBelow = visible.last - endRow
+                        if (rowsBelow < 4) {
+                            val visibleRowCount = (visible.last - visible.first + 1).toInt()
+                            val targetFirst = (endRow - (visibleRowCount - 1 - 4)).coerceAtLeast(0L)
+                            if (targetFirst > visible.first) seekToRow(targetFirst, 0)
+                        }
+                    }
+                }
                 previousCursor = cursor
                 wasDragging = dragging
             }
@@ -304,9 +319,11 @@ private fun HexGridContent(
         }
     }
 
-    Box(Modifier
-        .fillMaxSize()
-        .padding(start = GutterWidth)) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .padding(start = GutterWidth)
+    ) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -543,11 +560,13 @@ private fun HexCell(
 
 @Composable
 private fun ColumnDivider(color: Color) {
-    Box(Modifier
-        .width(DividerWidth)
-        .fillMaxHeight()
-        .padding(horizontal = 1.dp)
-        .background(color))
+    Box(
+        Modifier
+            .width(DividerWidth)
+            .fillMaxHeight()
+            .padding(horizontal = 1.dp)
+            .background(color)
+    )
 }
 
 private fun cursorHex(value: Int, lowNibble: Boolean): AnnotatedString = buildAnnotatedString {
@@ -555,4 +574,13 @@ private fun cursorHex(value: Int, lowNibble: Boolean): AnnotatedString = buildAn
     val low = if (value >= 0) HEX_DIGITS[value and 0x0F] else '·'
     withStyle(if (lowNibble) PlainNibble else ActiveNibble) { append(high) }
     withStyle(if (lowNibble) ActiveNibble else PlainNibble) { append(low) }
+}
+
+fun Byte.toAsciiDisplay(): String {
+    return when (val code = toInt() and 0xFF) {
+        in 0x00..0x1F -> (0x2400 + code).toChar().toString()
+        0x20 -> "\u2420"
+        0x7F -> "\u2421"
+        else -> code.toChar().toString()
+    }
 }

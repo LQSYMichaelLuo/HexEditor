@@ -38,8 +38,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
@@ -156,6 +158,7 @@ private fun DrawScope.drawInlineCodeBackground(
 @Composable
 private fun CodeBlockView(lang: String, code: String, colors: ColorScheme) {
     val clipboard = LocalClipboard.current
+    val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     var copied by remember { mutableStateOf(false) }
     LaunchedEffect(copied) {
@@ -187,6 +190,7 @@ private fun CodeBlockView(lang: String, code: String, colors: ColorScheme) {
             }
             IconButton(
                 onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                     scope.launch {
                         clipboard.setClipEntry(
                             ClipEntry(ClipData.newPlainText("code", code))

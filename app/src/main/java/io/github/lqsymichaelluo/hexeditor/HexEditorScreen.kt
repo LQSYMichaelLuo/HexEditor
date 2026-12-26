@@ -1,13 +1,14 @@
 package io.github.lqsymichaelluo.hexeditor
 
 import android.annotation.SuppressLint
-import android.view.KeyEvent as AndroidKeyEvent
 import android.widget.ImageView
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.graphics.drawable.DrawerArrowDrawable
 import androidx.appcompat.widget.AppCompatImageView
+import androidx.compose.animation.core.animate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,6 +31,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -55,6 +57,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.TooltipDefaults.rememberTooltipPositionProvider
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -63,18 +66,22 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -82,8 +89,11 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -92,19 +102,21 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import io.github.lqsymichaelluo.hexeditor.CacheManager.formatSize
 import io.github.lqsymichaelluo.hexeditor.structure.template.ManagedTemplate
 import io.github.lqsymichaelluo.hexeditor.structure.template.TemplateRepository
 import io.github.lqsymichaelluo.hexeditor.structure.ui.FileStructureSheet
 import io.github.lqsymichaelluo.hexeditor.structure.ui.TemplatePickerDialog
 import io.github.lqsymichaelluo.hexeditor.structure.ui.structureWarningText
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlin.coroutines.cancellation.CancellationException
+import android.view.KeyEvent as AndroidKeyEvent
 
 private val DrawerWidth = 350.dp
 
@@ -132,6 +144,7 @@ fun HexEditorScreen(
     var isAnalyzing by remember { mutableStateOf(false) }
     var showOpenPathDialog by rememberSaveable { mutableStateOf(false) }
     val pasteRequestState = remember(editor) { mutableStateOf<PasteRequest?>(null) }
+    var drawerBackProgress by remember { mutableFloatStateOf(0f) }
 
     val saveDocument = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream"),
@@ -206,7 +219,12 @@ fun HexEditorScreen(
                 if (analysisResult != null) analysisResult = null
                 else if (editor != null && !isAnalyzing) scope.launch {
                     isAnalyzing = true
-                    try { analysisResult = editor.analyzeFile() } catch (_: Exception) { } finally { isAnalyzing = false }
+                    try {
+                        analysisResult = editor.analyzeFile()
+                    } catch (_: Exception) {
+                    } finally {
+                        isAnalyzing = false
+                    }
                 }
             }
         )
@@ -217,10 +235,26 @@ fun HexEditorScreen(
         onDispose { activity?.editorKeyHandler = null }
     }
 
-    BackHandler(
-        enabled = drawerState.isOpen || drawerState.targetValue == DrawerValue.Open,
-        onBack = ::closeDrawer
-    )
+    PredictiveBackHandler(
+        enabled = drawerState.isOpen || drawerState.targetValue == DrawerValue.Open
+    ) { progressFlow ->
+        try {
+            progressFlow.collectLatest { event ->
+                drawerBackProgress = event.progress
+            }
+            closeDrawer()
+        } catch (_: CancellationException) {
+            scope.launch {
+                animate(drawerBackProgress, 0f) { value, _ ->
+                    drawerBackProgress = value
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(drawerState.isClosed) {
+        if (drawerState.isClosed) drawerBackProgress = 0f
+    }
     BackHandler(
         enabled = editor?.searchBarShow == true && drawerState.isClosed &&
                 drawerState.targetValue == DrawerValue.Closed,
@@ -248,6 +282,7 @@ fun HexEditorScreen(
                 title = if (editor != null) fileName else stringResource(R.string.no_file_warning),
                 containerColor = containerColor,
                 drawerState = drawerState,
+                drawerBackProgress = drawerBackProgress,
                 canSave = editor != null && !viewModel.savingDocument,
                 canSearch = editor != null,
                 searchOpen = editor?.searchBarShow == true,
@@ -304,11 +339,20 @@ fun HexEditorScreen(
                 .consumeWindowInsets(paddingValues),
             gesturesEnabled = false,
             drawerState = drawerState,
+            scrimColor = MaterialTheme.colorScheme.scrim.copy(
+                alpha = 0.32f * (1f - drawerBackProgress)
+            ),
             drawerContent = {
+                val drawerWidthPx = with(LocalDensity.current) { DrawerWidth.toPx() }
                 EditorDrawer(
                     containerColor = containerColor,
                     fileNames = viewModel.fileList,
                     currentFileName = fileName,
+                    modifier = Modifier
+                        .graphicsLayer {
+                            translationX = -drawerWidthPx * drawerBackProgress
+                        }
+                        .clip(RoundedCornerShape(28.dp * drawerBackProgress)),
                     onOpen = {
                         if (!viewModel.openingDocument) {
                             viewModel.launchDocumentPicker { openDocument.launch(arrayOf("*/*")) }
@@ -473,6 +517,7 @@ private fun EditorTopBar(
     title: String,
     containerColor: Color,
     drawerState: DrawerState,
+    drawerBackProgress: Float,
     canSave: Boolean,
     canSearch: Boolean,
     searchOpen: Boolean,
@@ -498,7 +543,7 @@ private fun EditorTopBar(
     val selectorLabel = stringResource(R.string.quick_select)
     val windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
     val isCompactScreen = !windowSizeClass.isWidthAtLeastBreakpoint(600)
-    val visibleCount = if (isCompactScreen) 1 else 5
+    val visibleCount = if (isCompactScreen) 3 else 6
 
     val allActions = listOf(
         TopBarAction(
@@ -557,20 +602,37 @@ private fun EditorTopBar(
     TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(containerColor = containerColor),
         title = {
-            Text(
-                text = title,
-                modifier = titleModifier,
-                textAlign = TextAlign.Start,
-                maxLines = 1,
-                overflow = TextOverflow.MiddleEllipsis
-            )
+            TooltipBox(
+                positionProvider =
+                    rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
+                tooltip = {
+                    PlainTooltip(
+                        modifier = Modifier.semantics {
+                            liveRegion = LiveRegionMode.Assertive
+                            paneTitle = title
+                        },
+                        caretShape = TooltipDefaults.caretShape(),
+                    ) {
+                        Text(title)
+                    }
+                },
+                state = rememberTooltipState(),
+            ) {
+                Text(
+                    text = title,
+                    modifier = titleModifier,
+                    textAlign = TextAlign.Start,
+                    maxLines = 1,
+                    overflow = TextOverflow.MiddleEllipsis
+                )
+            }
         },
         navigationIcon = {
             EditorToolbarButton(
                 label = fileListLabel,
                 onClick = onToggleDrawer
             ) {
-                DrawerMenuIcon(drawerState)
+                DrawerMenuIcon(drawerState, drawerBackProgress)
             }
         },
         actions = {
@@ -655,7 +717,10 @@ private fun EditorToolbarButton(
 }
 
 @Composable
-private fun DrawerMenuIcon(drawerState: DrawerState) {
+private fun DrawerMenuIcon(
+    drawerState: DrawerState,
+    predictiveBackProgress: Float = 0f
+) {
     val width = with(LocalDensity.current) { DrawerWidth.toPx() }
     val tint = MaterialTheme.colorScheme.onSurface.toArgb()
     AndroidView(
@@ -671,11 +736,12 @@ private fun DrawerMenuIcon(drawerState: DrawerState) {
         },
         update = { view ->
             val offset = drawerState.currentOffset
-            val progress = if (offset.isNaN()) {
+            val drawerProgress = if (offset.isNaN()) {
                 if (drawerState.isOpen) 1f else 0f
             } else {
                 (1f + offset / width).coerceIn(0f, 1f)
             }
+            val progress = (drawerProgress * (1f - predictiveBackProgress)).coerceIn(0f, 1f)
             (view.drawable as? DrawerArrowDrawable)?.apply {
                 color = tint
                 this.progress = progress
@@ -686,6 +752,7 @@ private fun DrawerMenuIcon(drawerState: DrawerState) {
 
 @Composable
 private fun EditorDrawer(
+    modifier: Modifier = Modifier,
     containerColor: Color,
     fileNames: List<String>,
     currentFileName: String,
@@ -708,7 +775,7 @@ private fun EditorDrawer(
     }
 
     ModalDrawerSheet(
-        modifier = Modifier
+        modifier = modifier
             .width(DrawerWidth)
             .fillMaxHeight(),
         drawerContainerColor = containerColor,
@@ -728,7 +795,9 @@ private fun EditorDrawer(
             }
             item {
                 EditorDrawerAction(
-                    stringResource(R.string.open_by_path), R.drawable.ic_edit_outlined, onOpenByPath,
+                    stringResource(R.string.open_by_path),
+                    R.drawable.ic_edit_outlined,
+                    onOpenByPath,
                     Modifier.padding(top = 2.dp)
                 )
             }
@@ -1045,7 +1114,8 @@ private fun handleEditorKeyEvent(
     val isClipboardShortcut = ctrl && event.keyCode in setOf(
         AndroidKeyEvent.KEYCODE_C,
         AndroidKeyEvent.KEYCODE_V,
-        AndroidKeyEvent.KEYCODE_X
+        AndroidKeyEvent.KEYCODE_X,
+        AndroidKeyEvent.KEYCODE_0
     )
 
     if (isClipboardShortcut &&
@@ -1062,41 +1132,99 @@ private fun handleEditorKeyEvent(
     if (isInputPanelOpen && !isInputPanelShortcut) return false
 
     val cursor = editor.cursor
-    val columns = editor.viewport?.let {
-        (it.lastByte - it.firstByte + 1).coerceAtLeast(1L).toInt().coerceIn(1, 32)
-    } ?: 16
+    val columns = editor.viewport?.columns ?: 16
 
     return when {
         event.keyCode == AndroidKeyEvent.KEYCODE_BACK -> false
         ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_S -> {
-            viewModel.prepareSave()?.let { name -> viewModel.launchDocumentPicker(saving = true) { saveDocument(name) } }
+            viewModel.prepareSave()
+                ?.let { name -> viewModel.launchDocumentPicker(saving = true) { saveDocument(name) } }
             true
         }
-        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_Z && shift -> { scope.launch { editor.redo() }; true }
-        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_Z -> { scope.launch { editor.undo() }; true }
-        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_Y -> { scope.launch { editor.redo() }; true }
+
+        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_Z && shift -> {
+            scope.launch { editor.redo() }; true
+        }
+
+        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_Z -> {
+            scope.launch { editor.undo() }; true
+        }
+
+        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_Y -> {
+            scope.launch { editor.redo() }; true
+        }
+
         ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_F && editor.searchBarShow -> {
             closeSearch()
             true
         }
+
         ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_F -> {
             if (editor.searchBarShow) closeSearch() else editor.openSearch()
             true
         }
-        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_C -> { clipboardActions?.copy?.invoke(); true }
-        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_V -> { clipboardActions?.paste?.invoke(); true }
-        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_X -> false
-        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_G && editor.goToBarShow -> { closeGoTo(); true }
-        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_G -> { editor.openGoTo(); true }
-        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_Q && editor.quickSelectBarShow -> { closeQuickSelect(); true }
-        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_Q -> { editor.openQuickSelect(); true }
-        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_T -> { onStructure(); true }
-        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_I -> { onAnalytics(); true }
+
+        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_C -> {
+            clipboardActions?.copy?.invoke(); true
+        }
+
+        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_V -> {
+            clipboardActions?.paste?.invoke(); true
+        }
+
+        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_X -> {
+            clipboardActions?.cut?.invoke(); true
+        }
+
+        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_G && editor.goToBarShow -> {
+            closeGoTo(); true
+        }
+
+        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_G -> {
+            editor.openGoTo(); true
+        }
+
+        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_Q && editor.quickSelectBarShow -> {
+            closeQuickSelect(); true
+        }
+
+        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_Q -> {
+            editor.openQuickSelect(); true
+        }
+
+        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_T -> {
+            onStructure(); true
+        }
+
+        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_R -> {
+            onAnalytics(); true
+        }
+
         ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_A -> {
-            if (editor.size > 0) { editor.select(0); editor.extendRange(editor.size - 1) }
+            if (editor.size > 0) {
+                editor.select(0); editor.extendRange(editor.size - 1)
+            }
             true
         }
-        cursor != null && event.keyCode in setOf(AndroidKeyEvent.KEYCODE_DPAD_LEFT, AndroidKeyEvent.KEYCODE_DPAD_RIGHT, AndroidKeyEvent.KEYCODE_DPAD_UP, AndroidKeyEvent.KEYCODE_DPAD_DOWN) -> {
+
+        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_0 -> {
+            clipboardActions?.zerofill?.invoke(); true
+        }
+
+        ctrl && shift && event.keyCode == AndroidKeyEvent.KEYCODE_I -> {
+            clipboardActions?.insertBefore?.invoke(); true
+        }
+
+        ctrl && event.keyCode == AndroidKeyEvent.KEYCODE_I -> {
+            clipboardActions?.insertBehind?.invoke(); true
+        }
+
+        cursor != null && event.keyCode in setOf(
+            AndroidKeyEvent.KEYCODE_DPAD_LEFT,
+            AndroidKeyEvent.KEYCODE_DPAD_RIGHT,
+            AndroidKeyEvent.KEYCODE_DPAD_UP,
+            AndroidKeyEvent.KEYCODE_DPAD_DOWN
+        ) -> {
             val delta = when (event.keyCode) {
                 AndroidKeyEvent.KEYCODE_DPAD_LEFT -> -1L
                 AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> 1L
@@ -1107,22 +1235,41 @@ private fun handleEditorKeyEvent(
             if (shift) editor.extendRange(target) else editor.select(target)
             true
         }
+
         cursor != null && event.keyCode == AndroidKeyEvent.KEYCODE_DEL && editor.size > 0 -> {
             val range = cursor.range
-            if (range.first != range.last) scope.launch { editor.deleteBytes(range.first..minOf(range.last, editor.size - 1)) }
+            if (range.first != range.last) scope.launch {
+                editor.deleteBytes(
+                    range.first..minOf(
+                        range.last,
+                        editor.size - 1
+                    )
+                )
+            }
             else if (cursor.offset > 0) scope.launch { editor.deleteBytes(cursor.offset - 1..<cursor.offset) }
             true
         }
+
         cursor != null && event.keyCode == AndroidKeyEvent.KEYCODE_FORWARD_DEL && editor.size > 0 -> {
             val range = cursor.range
             val target = if (range.first != range.last) range else cursor.offset..cursor.offset
-            if (target.first < editor.size) scope.launch { editor.deleteBytes(target.first..minOf(target.last, editor.size - 1)) }
+            if (target.first < editor.size) scope.launch {
+                editor.deleteBytes(
+                    target.first..minOf(
+                        target.last,
+                        editor.size - 1
+                    )
+                )
+            }
             true
         }
-        !ctrl && !shift && !event.isAltPressed -> event.unicodeChar.toChar().uppercaseChar().digitToIntOrNull(16)?.let { digit ->
-            scope.launch { editor.typeDigit(digit) }
-            true
-        } ?: false
+
+        !ctrl && !shift && !event.isAltPressed -> event.unicodeChar.toChar().uppercaseChar()
+            .digitToIntOrNull(16)?.let { digit ->
+                scope.launch { editor.typeDigit(digit) }
+                true
+            } ?: false
+
         else -> false
     }
 }

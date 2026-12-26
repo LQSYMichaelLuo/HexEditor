@@ -13,6 +13,7 @@ import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -25,7 +26,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -74,9 +74,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var openingProgress by mutableStateOf<Float?>(null)
         private set
-    var openingLoadedBytes by mutableStateOf(0L)
+    var openingLoadedBytes by mutableLongStateOf(0L)
         private set
-    var openingTotalBytes by mutableStateOf(-1L)
+    var openingTotalBytes by mutableLongStateOf(-1L)
         private set
     internal var openEditorRequested by mutableStateOf(false)
         private set
@@ -110,7 +110,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun openAssetLicense() {
         val assetName = "LICENSE"
-        enqueueOpen(OpenRequest.UriRequest(Uri.fromFile(File(context.cacheDir, assetName)), true, assetName))
+        enqueueOpen(
+            OpenRequest.UriRequest(
+                Uri.fromFile(File(context.cacheDir, assetName)),
+                true,
+                assetName
+            )
+        )
     }
 
     internal fun openExternalDocument(intent: Intent?, initial: Boolean = false) {
@@ -237,7 +243,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         val source = context.openByteSource(request.uri) { ensureActive() }
                         ByteDocument(source)
                     } catch (failure: IOException) {
-                        val filePath = request.uri.takeIf { it.scheme == ContentResolver.SCHEME_FILE }?.path
+                        val filePath =
+                            request.uri.takeIf { it.scheme == ContentResolver.SCHEME_FILE }?.path
                         if (filePath != null) {
                             openLintFileWithProgress(filePath) { ensureActive() }
                         } else {
@@ -302,7 +309,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private suspend fun openLintFileWithProgress(
+    private fun openLintFileWithProgress(
         path: String,
         checkActive: () -> Unit
     ): ByteDocument {
@@ -314,8 +321,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             onProgress = { copied, total ->
                 val now = SystemClock.elapsedRealtime()
                 val shouldReport = lastUpdateMs == 0L ||
-                    now - lastUpdateMs >= PROGRESS_UPDATE_INTERVAL_MS ||
-                    (total > 0L && copied >= total)
+                        now - lastUpdateMs >= PROGRESS_UPDATE_INTERVAL_MS ||
+                        (total in 1..copied)
                 if (shouldReport) {
                     lastUpdateMs = now
                     val progress = if (total > 0L) {
@@ -347,6 +354,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     Toast.LENGTH_SHORT
                 ).show()
             }
+
             is StorageAccessRequiredException -> {
                 Toast.makeText(
                     context,
@@ -355,6 +363,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 ).show()
                 launchAllFilesAccessSettings()
             }
+
             is ShizukuUnavailableException -> {
                 Toast.makeText(
                     context,
@@ -362,6 +371,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     Toast.LENGTH_LONG
                 ).show()
             }
+
             is FileNotFoundException -> {
                 Log.w("HexEditor", "File not found", failure)
                 Toast.makeText(
@@ -370,6 +380,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     Toast.LENGTH_SHORT
                 ).show()
             }
+
             else -> showFileError(R.string.open_fail, failure)
         }
     }
@@ -551,6 +562,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleStopShowByte(byte: Int) {
         AppFlags.stopShowByte.intValue = byte
         Prefs.setStopShowByte(byte)
+    }
+
+    fun toggleShowControlChar(show: Boolean) {
+        AppFlags.showControlChar.value = show
+        Prefs.setShowControlChar(show)
     }
 
     fun print(content: Any) {

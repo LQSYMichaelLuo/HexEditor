@@ -55,6 +55,36 @@ fun MainNavGraph(
                     )
                 }
             }
+        },
+        predictivePopEnterTransition = {
+            when (initialState.destination.route) {
+                Screen.Home.route -> {
+                    slideInHorizontally(
+                        initialOffsetX = { fullWidth -> fullWidth }
+                    )
+                }
+
+                else -> {
+                    slideInHorizontally(
+                        initialOffsetX = { fullWidth -> -fullWidth }
+                    )
+                }
+            }
+        },
+        predictivePopExitTransition = {
+            when (targetState.destination.route) {
+                Screen.Settings.route -> {
+                    slideOutHorizontally(
+                        targetOffsetX = { fullWidth -> -fullWidth }
+                    )
+                }
+
+                else -> {
+                    slideOutHorizontally(
+                        targetOffsetX = { fullWidth -> fullWidth }
+                    )
+                }
+            }
         }
     ) {
         composable(

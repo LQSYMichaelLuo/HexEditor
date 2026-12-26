@@ -1,5 +1,8 @@
 package io.github.lqsymichaelluo.hexeditor
 
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.dropUnlessResumed
@@ -16,7 +19,13 @@ fun NavGraph(
     val navController = rememberNavController()
     NavHost(
         navController = navController,
-        startDestination = "main"
+        startDestination = "main",
+        predictivePopExitTransition = {
+            fadeOut()
+        },
+        predictivePopEnterTransition = {
+            fadeIn()
+        }
     ) {
         composable("main") {
             MainScreen(

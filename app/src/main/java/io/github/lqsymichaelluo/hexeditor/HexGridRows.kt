@@ -33,7 +33,11 @@ internal fun rowOffset(row: Long, column: Int, columns: Int): Long {
     return start + minOf(column.toLong(), Long.MAX_VALUE - start)
 }
 
-internal data class HexViewport(val firstByte: Long, val lastByte: Long)
+internal data class HexViewport(
+    val firstByte: Long,
+    val lastByte: Long,
+    val columns: Int
+)
 
 internal fun restoredFirstRow(
     viewport: HexViewport?,

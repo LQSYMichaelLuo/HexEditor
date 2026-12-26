@@ -15,6 +15,7 @@ object AppFlags {
     val startShowByte = mutableIntStateOf(0x20)
     val stopShowByte = mutableIntStateOf(0x7E)
     val appLanguage = mutableStateOf(AppLanguage.System)
+    val showControlChar = mutableStateOf(false)
 }
 
 data class SharedData(

@@ -79,7 +79,7 @@
     <string name="clipboard_hex_label">Hex</string>
     <string name="clipboard_paste_title">Paste bytes</string>
     <string name="clipboard_paste_offset">Target 0x%1$s</string>
-    <string name="clipboard_invalid_hex">Enter complete hex bytes like 4F 2A, or choose UTF-8 to paste text.</string>
+    <string name="clipboard_invalid">Enter complete %s bytes, or choose UTF-8 to paste text.</string>
     <string name="clipboard_empty">There is no text to paste.</string>
     <string name="clipboard_unavailable">The clipboard is unavailable.</string>
     <string name="clipboard_copy_failed">Could not read the selected bytes.</string>
@@ -227,4 +227,11 @@
     <string name="shortcut_quick_select">Toggle quick selection</string>
     <string name="shortcut_structure">Open structure analysis</string>
     <string name="shortcut_statistics">Open file statistics</string>
+    <string name="show_control_char">Show ASCII control characters</string>
+    <string name="show_control_char_tip">Display invisible control characters as abbreviated labels.</string>
+    <string name="copy_as">Copy as %s</string>
+    <string name="zero_fill">Zero fill</string>
+    <string name="insert_front">Insert into the previous cell</string>
+    <string name="insert_behind">Insert into the next cell</string>
+    <string name="shortcut_zero_fill">Set the selected byte to zero</string>
 </resources>

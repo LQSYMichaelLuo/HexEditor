@@ -65,12 +65,16 @@ fun StructureNodeRow(
             text = node.name,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = if (visibleNode.hasChildren) FontWeight.Bold else FontWeight.Normal,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.padding(end = 6.dp)
+                .widthIn(max = 256.dp),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
 
-        Column(horizontalAlignment = Alignment.End) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.End
+        ) {
             val type = when (node) {
                 is FieldNode -> node.typeLabel
                 is ArrayNode -> if (node.truncated && node.declaredCount != null) {

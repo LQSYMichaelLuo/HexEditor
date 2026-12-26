@@ -252,7 +252,7 @@ fun TemplateManagerScreen(onBack: () -> Unit, readManual: () -> Unit) {
                                 }
                                 if (!template.isBuiltIn || template.isModified) {
                                     TemplateActionButton(
-                                        iconRes = if (template.isBuiltIn) R.drawable.ic_undo else R.drawable.ic_delete,
+                                        iconRes = if (template.isBuiltIn) R.drawable.ic_undo else R.drawable.ic_delete_filled,
                                         labelRes = if (template.isBuiltIn) R.string.template_restore else R.string.delete,
                                         enabled = !busy
                                     ) {

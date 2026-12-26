@@ -58,14 +58,16 @@ internal val HexBytes = Array(256) { value ->
     AnnotatedString("${HEX_DIGITS[value shr 4]}${HEX_DIGITS[value and 0x0F]}")
 }
 
-internal fun byteCharFor(value: Int): String {
+internal fun byteCharFor(value: Int, origin: Boolean = false): String {
     val start = AppFlags.startShowByte.intValue
     val stop = AppFlags.stopShowByte.intValue
-    return if (value in start..stop) value.toChar().toString() else "."
+    return if (value in start..stop) if (AppFlags.showControlChar.value && !origin) value.toByte().toAsciiDisplay() else value.toChar().toString() else "."
 }
 
 internal fun buildAsciiLabels(start: Int, stop: Int): Array<AnnotatedString> =
-    Array(256) { AnnotatedString(if (it in start..stop) it.toChar().toString() else ".") }
+    Array(256) { AnnotatedString(if (it in start..stop)
+        if (AppFlags.showControlChar.value) it.toByte().toAsciiDisplay() else it.toChar().toString()
+    else ".") }
 
 internal fun hexDigits(value: Long): Int = maxOf(2, value.toString(16).length)
 

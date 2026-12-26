@@ -80,7 +80,7 @@
     <string name="clipboard_hex_label">十六進位</string>
     <string name="clipboard_paste_title">粘貼字節</string>
     <string name="clipboard_paste_offset">目標位址 0x%1$s</string>
-    <string name="clipboard_invalid_hex">請輸入完整的十六進位字節（如 4F 2A），或切換到 UTF-8 粘貼文字。</string>
+    <string name="clipboard_invalid">請輸入完整的 %s 字節，或切換到 UTF-8 粘貼文字。</string>
     <string name="clipboard_empty">剪貼簿中沒有可粘貼的文字。</string>
     <string name="clipboard_unavailable">無法訪問剪貼簿。</string>
     <string name="clipboard_copy_failed">無法讀取選中的字節。</string>
@@ -228,4 +228,11 @@
     <string name="shortcut_quick_select">切換快速選取列</string>
     <string name="shortcut_structure">開啟結構分析</string>
     <string name="shortcut_statistics">開啟檔案統計</string>
+    <string name="show_control_char">顯示 ASCII 控制字元</string>
+    <string name="show_control_char_tip">將不可見的控制字元顯示為縮寫標記</string>
+    <string name="copy_as">複製為%s</string>
+    <string name="zero_fill">置零</string>
+    <string name="insert_front">插入到前一格</string>
+    <string name="insert_behind">插入到後一格</string>
+    <string name="shortcut_zero_fill">將選中字元置零</string>
 </resources>

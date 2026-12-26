@@ -15,8 +15,8 @@ android {
         applicationId = "io.github.lqsymichaelluo.hexeditor"
         minSdk = 25
         targetSdk = 37
-        versionCode = 8
-        versionName = "1.0.4"
+        versionCode = 9
+        versionName = "1.0.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

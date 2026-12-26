@@ -28,6 +28,8 @@ object Prefs {
             (sp.getString("paletteStyle", "TonalSpot") ?: "TonalSpot").toPaletteStyle()
         AppFlags.appLanguage.value =
             AppLanguage.fromStored(sp.getString("appLanguage", AppLanguage.System.name))
+        AppFlags.showControlChar.value =
+            sp.getBoolean("showControlChar", false)
     }
 
     fun setThemeMode(value: ThemeMode) {
@@ -60,6 +62,10 @@ object Prefs {
 
     fun clearSavedAppLanguage() {
         sp.edit { remove("appLanguage") }
+    }
+
+    fun setShowControlChar(value: Boolean){
+        sp.edit { putBoolean("showControlChar", value) }
     }
 
     fun setPaletteStyle(value: PaletteStyle) {
